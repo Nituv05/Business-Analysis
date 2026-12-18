@@ -38,3 +38,6 @@ reports/final/*.log
 reports/final/*.lot
 reports/final/*.out
 reports/final/*.toc
+reports/final/*.fdb_latexmk
+reports/final/*.fls
+reports/final/*.synctex.gz

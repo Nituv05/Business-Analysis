@@ -694,7 +694,7 @@ The following playbook converts the two persona hypotheses into an executable, a
 
 The generator places synthetic transaction dates roughly uniformly around days 14--15. This is a construction detail, not evidence of a payday or an optimal day-of-month contact strategy. The bank must instrument real timestamps before making timing claims.
 
-\begin{longtable}{P{0.13\textwidth}P{0.16\textwidth}P{0.36\textwidth}P{0.16\textwidth}Y}
+\begin{longtable}{P{0.13\textwidth}P{0.16\textwidth}P{0.34\textwidth}P{0.14\textwidth}P{0.13\textwidth}}
 \caption{Detailed pilot journeys [\scenario]; all messages require consent and all contact stops on opt-out or case opening.}
 \label{tab:pilot-journeys}\\
 \toprule
@@ -856,19 +856,7 @@ Online/offline parity & BLOCKED & Persisted preprocessing/model, contract test, 
 \end{tabularx}
 \end{table}
 
-\section{Retention decision product, deployment, and MLOps design}
-
-\subsection{Product scope}
-
-The end product is a staff-facing Streamlit dashboard backed by a validated API, not a public customer-scoring tool. Its seven navigable views should be: Executive Cockpit; Portfolio Diagnostics; Segment Intelligence; Churn Risk Lab; Retention Strategy Lab; Operations/Staff Demo; and Monitoring \& Governance. Each display must state its denominator, population, data window, provenance tag, and limitation. Public demonstrations use only pseudonymous or synthetic examples. They do not expose raw customer-level exports, credentials, unapproved offers, or automatic contact actions.
-
-The corresponding API contract should expose health and metadata endpoints plus validated prediction, segment-assignment, eligibility-decision, and aggregate-metrics endpoints. Each substantive response must carry a model/segment version, source status, and safe error message. Before a trained model exists, the system may expose demo wiring only when it is visibly labelled as such; it must not return a convincing-looking probability that users could mistake for a validated prediction.
-
-\subsection{MLOps and monitoring requirements}
-
-MLOps is the control loop around the model, not simply a deployment step. The release bundle must persist the same preprocessing, classifier, calibrator, segment centroids, feature schema, and policy version used offline. At run time, the system should log schema failures, nulls, input distribution drift, OOD distances, score-band distribution, cluster size and centroid distance, API latency/errors, policy violations, and model/version metadata. Calibration and realised performance can be monitored only after genuine delayed outcomes become available. Synthetic drift exercises are labelled \texttt{DEMO / SYNTHETIC}; they cannot demonstrate post-deployment accuracy.
-
-Every alert needs a baseline, rationale, minimum sample size, owner, investigation step, challenger decision, and rollback condition. A drift threshold is a prompt for investigation, not permission to automatically retrain. Any retraining requires approved outcome data, a new leakage audit, comparative holdout evaluation, and a documented release decision.
+\input{mlops_section}
 
 \section{Business recommendations and implementation roadmap}
 
@@ -907,7 +895,7 @@ These boundaries do not make the work unhelpful. They make its next decision cle
 
 Table~\ref{tab:source-data-dictionary} documents the static source fields used in the Bank X case. The churn label is held in a separate label table after preprocessing. The synthetic behavioural extension has its own field-level documentation in \texttt{docs/data\_dictionary\_v2.md}; it is not a source-data dictionary.
 
-\begin{longtable}{P{0.22\textwidth}P{0.16\textwidth}P{0.34\textwidth}Y}
+\begin{longtable}{P{0.20\textwidth}P{0.12\textwidth}P{0.30\textwidth}P{0.28\textwidth}}
 \caption{Static source data dictionary.}\label{tab:source-data-dictionary}\\
 \toprule
 \textbf{Field} & \textbf{Type} & \textbf{Business meaning} & \textbf{Analytical role}\\
