@@ -1,0 +1,311 @@
+{
+  "quality_version": "v3-quality-1",
+  "injection_seed": 20261219,
+  "simulated": true,
+  "note": "Injected defects are simulated for a cleaning exercise; they are not observed data-quality findings.",
+  "customers": 10000,
+  "rows": {
+    "product_holding": {
+      "original": 10000,
+      "dirty": 10150,
+      "clean": 10000
+    },
+    "customer_snapshot": {
+      "original": 60000,
+      "dirty": 60900,
+      "clean": 60000
+    },
+    "transaction_month": {
+      "original": 180000,
+      "dirty": 183780,
+      "clean": 180000
+    },
+    "digital_month": {
+      "original": 60000,
+      "dirty": 61260,
+      "clean": 60000
+    },
+    "service_case": {
+      "original": 5236,
+      "dirty": 5393,
+      "clean": 5236
+    }
+  },
+  "row_counts_restored": true,
+  "issues": [
+    {
+      "table": "product_holding",
+      "issue": "duplicate_rows",
+      "injected": 150,
+      "detected_before": 150,
+      "remaining_after": 0,
+      "rule": "drop exact repeats of the table key, keep the first"
+    },
+    {
+      "table": "customer_snapshot",
+      "issue": "customer_id_format",
+      "injected": 600,
+      "detected_before": 600,
+      "remaining_after": 0,
+      "rule": "strip spaces and a trailing \".0\" before any join"
+    },
+    {
+      "table": "customer_snapshot",
+      "issue": "duplicate_rows",
+      "injected": 900,
+      "detected_before": 900,
+      "remaining_after": 0,
+      "rule": "drop exact repeats of the table key, keep the first"
+    },
+    {
+      "table": "customer_snapshot",
+      "issue": "missing_inflow",
+      "injected": 600,
+      "detected_before": 600,
+      "remaining_after": 0,
+      "rule": "impute the customer's median inflow in the other months"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "category_format",
+      "injected": 3600,
+      "detected_before": 3600,
+      "remaining_after": 0,
+      "rule": "lower-case, strip and snake_case, then check the allowed set"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "customer_id_format",
+      "injected": 1800,
+      "detected_before": 1800,
+      "remaining_after": 0,
+      "rule": "strip spaces and a trailing \".0\" before any join"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "duplicate_rows",
+      "injected": 2700,
+      "detected_before": 2700,
+      "remaining_after": 0,
+      "rule": "drop exact repeats of the table key, keep the first"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "missing_amount",
+      "injected": 1800,
+      "detected_before": 1800,
+      "remaining_after": 0,
+      "rule": "impute count x median ticket of that transaction type; 0 when count is 0"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "negative_amount",
+      "injected": 655,
+      "detected_before": 655,
+      "remaining_after": 0,
+      "rule": "take the absolute value"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "orphan_customer",
+      "injected": 360,
+      "detected_before": 360,
+      "remaining_after": 0,
+      "rule": "quarantine (drop) rows whose ID has no profile"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "out_of_window_month",
+      "injected": 720,
+      "detected_before": 720,
+      "remaining_after": 0,
+      "rule": "drop rows outside month_index 1..6"
+    },
+    {
+      "table": "transaction_month",
+      "issue": "unit_error",
+      "injected": 540,
+      "detected_before": 540,
+      "remaining_after": 0,
+      "rule": "divide by 100 when the ticket is over 20x the type median"
+    },
+    {
+      "table": "digital_month",
+      "issue": "app_days_out_of_range",
+      "injected": 300,
+      "detected_before": 300,
+      "remaining_after": 0,
+      "rule": "set to missing, then impute the customer's median of valid months"
+    },
+    {
+      "table": "digital_month",
+      "issue": "customer_id_format",
+      "injected": 600,
+      "detected_before": 600,
+      "remaining_after": 0,
+      "rule": "strip spaces and a trailing \".0\" before any join"
+    },
+    {
+      "table": "digital_month",
+      "issue": "duplicate_rows",
+      "injected": 900,
+      "detected_before": 900,
+      "remaining_after": 0,
+      "rule": "drop exact repeats of the table key, keep the first"
+    },
+    {
+      "table": "digital_month",
+      "issue": "missing_sessions",
+      "injected": 600,
+      "detected_before": 600,
+      "remaining_after": 0,
+      "rule": "impute app_active_days + the customer's median extra sessions"
+    },
+    {
+      "table": "digital_month",
+      "issue": "orphan_customer",
+      "injected": 120,
+      "detected_before": 120,
+      "remaining_after": 0,
+      "rule": "quarantine (drop) rows whose ID has no profile"
+    },
+    {
+      "table": "digital_month",
+      "issue": "out_of_window_month",
+      "injected": 240,
+      "detected_before": 240,
+      "remaining_after": 0,
+      "rule": "drop rows outside month_index 1..6"
+    },
+    {
+      "table": "digital_month",
+      "issue": "sessions_below_days",
+      "injected": 300,
+      "detected_before": 300,
+      "remaining_after": 0,
+      "rule": "raise app_sessions to app_active_days"
+    },
+    {
+      "table": "service_case",
+      "issue": "category_format",
+      "injected": 105,
+      "detected_before": 105,
+      "remaining_after": 0,
+      "rule": "lower-case, strip and snake_case, then check the allowed set"
+    },
+    {
+      "table": "service_case",
+      "issue": "duplicate_case_id",
+      "injected": 157,
+      "detected_before": 157,
+      "remaining_after": 0,
+      "rule": "drop repeats of service_case_id, keep the first"
+    },
+    {
+      "table": "service_case",
+      "issue": "resolved_before_opened",
+      "injected": 157,
+      "detected_before": 157,
+      "remaining_after": 0,
+      "rule": "set resolved_month_index to opened_month_index"
+    }
+  ],
+  "actions": {
+    "product_holding": {
+      "duplicates_dropped": 150
+    },
+    "customer_snapshot": {
+      "ids_normalised": 600,
+      "duplicates_dropped": 900,
+      "missing_inflows_imputed": 600
+    },
+    "transaction_month": {
+      "ids_normalised": 1800,
+      "orphan_rows_quarantined": 360,
+      "out_of_window_rows_dropped": 720,
+      "channel_normalised": 1845,
+      "transaction_type_normalised": 1755,
+      "duplicates_dropped": 2700,
+      "negative_amounts_sign_fixed": 655,
+      "unit_errors_rescaled": 540,
+      "missing_amounts_imputed": 1800
+    },
+    "digital_month": {
+      "ids_normalised": 600,
+      "orphan_rows_quarantined": 120,
+      "out_of_window_rows_dropped": 240,
+      "duplicates_dropped": 900,
+      "app_days_out_of_range_imputed": 300,
+      "missing_sessions_imputed": 600,
+      "sessions_raised_to_active_days": 366
+    },
+    "service_case": {
+      "category_normalised": 105,
+      "duplicates_dropped": 157,
+      "timelines_repaired": 157
+    }
+  },
+  "feature_snapshot_vs_original": {
+    "customers_identical": 7673,
+    "customers_compared": 10000,
+    "tolerance": 0.01,
+    "columns": {
+      "transaction_count_6m": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "transaction_amount_6m": {
+        "customers_changed": 1213,
+        "max_abs_difference": 539.77
+      },
+      "digital_transaction_share": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "cash_withdrawal_share": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "app_active_days_6m": {
+        "customers_changed": 255,
+        "max_abs_difference": 15.0
+      },
+      "app_sessions_6m": {
+        "customers_changed": 752,
+        "max_abs_difference": 7.0
+      },
+      "failed_payments_6m": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "inflow_6m": {
+        "customers_changed": 388,
+        "max_abs_difference": 17843.09
+      },
+      "inflow_months": {
+        "customers_changed": 149,
+        "max_abs_difference": 2.0
+      },
+      "outflow_6m": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "service_cases_6m": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "unresolved_cases_6m": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      },
+      "inflow_trend_ratio": {
+        "customers_changed": 349,
+        "max_abs_difference": 8.6404
+      },
+      "unresolved_case_share": {
+        "customers_changed": 0,
+        "max_abs_difference": 0.0
+      }
+    }
+  }
+}

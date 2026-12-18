@@ -503,6 +503,24 @@ The resulting tables model a minimal customer-event architecture: customer-month
 
 The extension supports method development and interface testing, not discovery of actual customer motives. Its correlations are construction assumptions. Changing the seed changes simulated customers; it does not constitute external validation. Every display below marks whether its numbers originate in the static base, the simulation, a future model estimate, or a scenario.
 
+\subsection{Data quality and cleaning}
+
+The static base is already clean: 10,000 rows read and retained, no duplicate IDs, no nulls and no out-of-range values (Table~\ref{tab:static-contract}). The v3 generator also emits tables that pass every validation rule. A real bank feed is rarely this tidy, so the cleaning logic would otherwise go untested. To rehearse it, the pipeline corrupts a copy of the v3 tables with seeded, \synthetic{} defects of the kind bank feeds typically carry, then cleans them with documented rules (\texttt{python -m churn\_capstone.data\_quality\_v3}). The defects cover five groups:
+
+\begin{itemize}
+\item \textbf{Structure:} batches delivered twice, CRM cases exported twice, late rows for month 0 or 7, and events for customers with no profile.
+\item \textbf{Identity and format:} customer IDs with padding spaces or a float suffix (\texttt{15634602.0}), and inconsistent category spelling (\texttt{MOBILE}, \texttt{Payment Support}).
+\item \textbf{Missing values:} transaction amounts, inbound flows and app sessions.
+\item \textbf{Invalid values:} negative amounts from a reversal feed, amounts sent in cents, and app-active days outside 0--31.
+\item \textbf{Logical inconsistency:} sessions fewer than active days, and cases resolved before they were opened.
+\end{itemize}
+
+The cleaning step is blind: it never reads the injection log. It knows only the customer list, the six-month window and the table contracts. Order matters. Identifiers and categories are normalised first so that duplicates and orphans can be recognised. Out-of-window and orphan rows are then removed, followed by duplicates. Values are repaired last, and the result must pass the same \texttt{validate\_bank\_tables} check as the generator output. Table~\ref{tab:quality-audit} compares the injected count, the count detected before cleaning and the count remaining after it.
+
+\input{data_quality_table}
+
+Structural, format and sign errors are recovered exactly. Imputed values (missing amounts, inflows and sessions, and invalid app days) are approximations: they use the customer's own median or the median ticket of the transaction type, and they are the only source of differences between the cleaned and the uncorrupted feature snapshot. The exercise demonstrates cleaning design and auditability. It does not measure the quality of any real data source, and the segmentation and classification results in this report use the uncorrupted tables. The field-level dictionary of the five behaviour tables and the full rule list are in \texttt{docs/data\_dictionary\_v3.md}.
+
 \subsection{Analytical design}
 
 The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, a later classification pipeline must use train-only transformations, untouched test data, calibration, subgroup diagnostics, and capacity-based threshold selection. Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
@@ -893,7 +911,7 @@ These boundaries do not make the work unhelpful. They make its next decision cle
 \section{Source Data Dictionary}
 \label{app:data-dictionary}
 
-Table~\ref{tab:source-data-dictionary} documents the static source fields used in the Bank X case. The churn label is held in a separate label table after preprocessing. The synthetic behavioural extension has its own field-level documentation in \texttt{docs/data\_dictionary\_v2.md}; it is not a source-data dictionary.
+Table~\ref{tab:source-data-dictionary} documents the static source fields used in the Bank X case. The churn label is held in a separate label table after preprocessing. The synthetic behavioural extension and its simulated data-quality layer have their own field-level documentation in \texttt{docs/data\_dictionary\_v3.md}; it is not a source-data dictionary.
 
 \begin{longtable}{P{0.20\textwidth}P{0.12\textwidth}P{0.30\textwidth}P{0.28\textwidth}}
 \caption{Static source data dictionary.}\label{tab:source-data-dictionary}\\
