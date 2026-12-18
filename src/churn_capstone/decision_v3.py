@@ -27,12 +27,15 @@ def run(output_dir: Path = Path("reports/segmentation/v3")) -> None:
         {"pilot": "P1_reactivation", "segment": "segment_lower_digital", "arm_a": "service_recovery", "arm_b": "reactivation_coach", "primary_outcome": "90_day_active_month_rate", "baseline_assumption": 0.50, "mde_assumption": 0.03, "sample_per_arm": _sample_per_arm(0.50, 0.03), "eligibility": "eligible_for_experiment; consent and contact-cap verification required", "hard_stop": "consent breach or unresolved complaint mis-routed"},
         {"pilot": "P2_retention", "segment": "segment_high_digital", "arm_a": "digital_concierge", "arm_b": "value_review", "primary_outcome": "90_day_retention", "baseline_assumption": 0.85, "mde_assumption": 0.02, "sample_per_arm": _sample_per_arm(0.85, 0.02), "eligibility": "eligible_for_experiment; consent and contact-cap verification required", "hard_stop": "consent breach or complaint/opt-out guardrail breach"},
     ])
-    summary.to_csv(output_dir / "decision_cube_v3.csv", index=False); pilots.to_csv(output_dir / "pilot_protocol_v3.csv", index=False)
+    summary.to_csv(output_dir / "decision_cube_v3.csv", index=False)
+    pilots.to_csv(output_dir / "pilot_protocol_v3.csv", index=False)
     fig, ax = plt.subplots(figsize=(10, 5), constrained_layout=True)
     pivot = summary.pivot_table(index="segment_id", columns="service_policy", values="customer_count", aggfunc="sum", fill_value=0)
     pivot.plot(kind="bar", stacked=True, color=["#55A67A", "#B64E50"], ax=ax)
-    ax.set_ylabel("Customers"); ax.set_title("V3 decision cube: experiment eligibility versus service recovery")
-    fig.savefig(output_dir / "v3_decision_cube.png", dpi=180); plt.close(fig)
+    ax.set_ylabel("Customers")
+    ax.set_title("V3 decision cube: experiment eligibility versus service recovery")
+    fig.savefig(output_dir / "v3_decision_cube.png", dpi=180)
+    plt.close(fig)
     (output_dir / "pilot_assumptions.json").write_text(json.dumps({"alpha": 0.05, "power": 0.80, "note": "MDE and baseline are planning assumptions, not observed uplift or financial return."}, indent=2), encoding="utf-8")
 
 

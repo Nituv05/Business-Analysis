@@ -23,9 +23,12 @@ def render(output: Path = Path("reports/segmentation/v3")) -> None:
         mask = frame.segment_id.eq(segment)
         ax.scatter(xy[mask, 0], xy[mask, 1], s=7, alpha=.22, color=colors[segment], label=f"{labels[segment]} (n={mask.sum():,})")
     ax.set_title("Hai phân khúc hành vi trong mô phỏng sáu tháng")
-    ax.set_xlabel("Trục hành vi 1"); ax.set_ylabel("Trục hành vi 2")
-    ax.legend(); ax.text(.01, -.16, "Mỗi chấm là một khách. Hai trục là PCA của 9 feature hành vi; chỉ để nhìn cấu trúc, không phải điểm rủi ro.", transform=ax.transAxes, fontsize=8)
-    fig.savefig(output / "v3_cluster_map.png", dpi=180); plt.close(fig)
+    ax.set_xlabel("Trục hành vi 1")
+    ax.set_ylabel("Trục hành vi 2")
+    ax.legend()
+    ax.text(.01, -.16, "Mỗi chấm là một khách. Hai trục là PCA của 9 feature hành vi; chỉ để nhìn cấu trúc, không phải điểm rủi ro.", transform=ax.transAxes, fontsize=8)
+    fig.savefig(output / "v3_cluster_map.png", dpi=180)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
