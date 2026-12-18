@@ -52,7 +52,8 @@ def generate_bank_tables(customers: pd.DataFrame, *, seed: int, months: int = MO
         loan_amount = np.where(has_loan, rng.lognormal(4.1, 0.18, n), 0.0)
         failed = rng.poisson(np.clip(0.03 + 0.25 * service_propensity + 0.04 * (1 - active), 0.001, 1.5))
         opened = rng.binomial(1, service_propensity)
-        resolved = opened * rng.binomial(1, 0.76)
+        # One resolution draw per customer; a scalar draw would resolve all or none.
+        resolved = opened * rng.binomial(1, 0.76, n)
         snapshots.append(pd.DataFrame({"customer_id": base.customer_id, "month_index": month, "inbound_flow_amount": np.round(inflow, 2), "outbound_flow_amount": np.round(card_amount + cash_amount + bill_amount + loan_amount, 2), "source_tag": SOURCE}))
         transactions.append(pd.concat([
             pd.DataFrame({"customer_id": base.customer_id, "month_index": month, "typical_day_of_month": rng.integers(1, 29, n), "channel": "mobile", "transaction_type": "card_purchase", "transaction_count": card_count, "transaction_amount": np.round(card_amount, 2)}),
@@ -91,15 +92,24 @@ def build_feature_snapshot(tables: dict[str, pd.DataFrame], *, cutoff_month: int
     digital = tables["digital_month"].query("month_index <= @cutoff_month")
     snapshot = tables["customer_snapshot"].query("month_index <= @cutoff_month")
     cases = tables["service_case"].query("opened_month_index <= @cutoff_month")
-    features = transaction.groupby("customer_id").agg(
-        transaction_count_6m=("transaction_count", "sum"), transaction_amount_6m=("transaction_amount", "sum"),
-        digital_transaction_share=("channel", lambda values: float((values == "mobile").mean())),
-        cash_withdrawal_share=("transaction_type", lambda values: float((values == "cash_withdrawal").mean())),
+    # Shares are weighted by transaction counts, not by the number of fact rows.
+    weighted = transaction.assign(
+        mobile_count=transaction.transaction_count.where(transaction.channel.eq("mobile"), 0),
+        cash_count=transaction.transaction_count.where(transaction.transaction_type.eq("cash_withdrawal"), 0),
     )
+    features = weighted.groupby("customer_id").agg(
+        transaction_count_6m=("transaction_count", "sum"), transaction_amount_6m=("transaction_amount", "sum"),
+        mobile_count=("mobile_count", "sum"), cash_count=("cash_count", "sum"),
+    )
+    denominator = features.transaction_count_6m.where(features.transaction_count_6m > 0, 1)
+    features["digital_transaction_share"] = features.pop("mobile_count").div(denominator)
+    features["cash_withdrawal_share"] = features.pop("cash_count").div(denominator)
     digital_features = digital.groupby("customer_id").agg(app_active_days_6m=("app_active_days", "sum"), app_sessions_6m=("app_sessions", "sum"), failed_payments_6m=("failed_payment_count", "sum"))
     flow = snapshot.groupby("customer_id").agg(inflow_6m=("inbound_flow_amount", "sum"), inflow_months=("inbound_flow_amount", lambda values: int((values > 0).sum())), outflow_6m=("outbound_flow_amount", "sum"))
     case_features = cases.groupby("customer_id").agg(service_cases_6m=("service_case_id", "size"), unresolved_cases_6m=("resolved_month_index", lambda values: int((values == 0).sum())))
     output = features.join(digital_features).join(flow).join(case_features).fillna(0).reset_index()
+    for column in ("service_cases_6m", "unresolved_cases_6m"):
+        output[column] = output[column].astype("int64")
     early = snapshot.query("month_index <= @cutoff_month // 2").groupby("customer_id").inbound_flow_amount.mean()
     late = snapshot.query("month_index > @cutoff_month // 2").groupby("customer_id").inbound_flow_amount.mean()
     output["inflow_trend_ratio"] = output.customer_id.map(np.log1p(late).sub(np.log1p(early))).fillna(0.0)

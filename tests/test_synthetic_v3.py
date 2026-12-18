@@ -20,3 +20,28 @@ def test_v3_tables_have_valid_grains_and_no_churn_field():
     assert len(assignments) == 2 and pd.isna(metrics["silhouette"])
     assert len(distinctiveness(features, assignments)) > 0
     assert len(multi_seed_diagnostics(customers, seeds=(1, 2))) == 2
+
+
+def _customers(n=400):
+    raw = pd.DataFrame({
+        "customer_id": [f"c{i}" for i in range(n)], "credit_score": 650, "country": "France",
+        "gender": "Female", "age": [25 + i % 40 for i in range(n)], "tenure": 3, "balance": 1000.0,
+        "products_number": [1 + i % 4 for i in range(n)], "credit_card": 1,
+        "active_member": [i % 2 for i in range(n)], "estimated_salary": 50000.0, "churn": 0,
+    })
+    return clean_kaggle_churn(raw)[0]
+
+
+def test_v3_service_cases_resolve_per_customer():
+    cases = generate_bank_tables(_customers(), seed=3)["service_case"]
+    unresolved = cases.resolved_month_index.eq(0).mean()
+    assert 0.1 < unresolved < 0.4
+
+
+def test_v3_channel_shares_are_count_weighted_and_vary():
+    features = build_feature_snapshot(generate_bank_tables(_customers(), seed=3))
+    assert features.digital_transaction_share.between(0, 1).all()
+    assert features.digital_transaction_share.std() > 0.01
+    assert features.cash_withdrawal_share.std() > 0.01
+    assert features.unresolved_cases_6m.gt(0).any()
+    assert (features.unresolved_cases_6m <= features.service_cases_6m).all()
