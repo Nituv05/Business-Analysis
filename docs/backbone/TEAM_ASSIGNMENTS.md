@@ -2,7 +2,33 @@
 
 Use [Four-week delivery plan](FOUR_WEEK_PLAN.md) for weekly tasks, deadlines, acceptance gates and the compressed three-week schedule. This page defines the stable role boundaries.
 
-Assign actual names to the roles below at kick-off. Each member begins with `churn demo` and their test commands. Existing fixtures let everyone work in parallel. Code and documentation are English. Leader: @Nituv05.
+Names are assigned in the section below. Each member begins with `churn demo` and their test commands. Existing fixtures let everyone work in parallel. Code and documentation are English. Leader: @Nituv05.
+
+## Current assignment and schedule to the 24 December presentation
+
+Agreed 2026-12-16 and updated 2026-12-18. The presentation is on **Thursday 24 December**. Everything is frozen on the evening of **23 December**.
+
+| Member | Role | Owns | Remaining deliverables |
+| --- | --- | --- | --- |
+| @Nituv05 | Leader / MLOps | contracts, bundles, integration, CLI, API, monitoring, app, configs, deploy, CI | merge #4 (Dung's #3 with CI fixes) and the contract v2 PR; Render deploy and live links; monitoring section of the report; final checklist and clean-clone check |
+| @DucDung-1107 | ML Segmentation | segmentation*.py, run/decision/visualize_v3, reports/segmentation | update report numbers from `docs/v3_rerun_numbers.md`; persona slides; review that the packaged segmenter (`segmentation.train_segmenter`) matches the v3 method |
+| @dduhC | Data Engineer | preprocessing.py, data.py, synthetic_v3.py, data dictionaries | full dictionary for the v3 behaviour tables; realistic data-quality issues injected into the synthetic layer and cleaned with a before/after audit log (slides 4.1–4.2); data section of the report |
+| @nldahust | ML Classification | classification.py, features.py (with Data Engineer) | Random Forest and XGBoost against the Logistic Regression baseline on the frozen split; imbalance and feature-selection decisions; threshold rationale; one final test evaluation; ship the selected model with `bundles.save_bundle` |
+| @tantanpbc | Data Analyst + report | analysis.py, EDA notebook, reports/final, slides | KPI tree (slide Week 3); EDA notebook with finding log (slide 3.2); retention action matrix with Dung; assemble the report PDF and slides PPTX |
+
+| Date | Milestone |
+| --- | --- |
+| Fri 18/12 | contract v2 merged; everyone pulls `main`, runs `pip install -e '.[dev]'`, `pytest -q`, `churn demo` |
+| Sat 19/12 | classifier comparison done and model selected (nldahust); v3 dictionary and cleaning audit draft (dduhC); KPI tree and first EDA figures (tantanpbc) |
+| Sun 20/12 | **live links** (Nituv05); selected classifier rebuilt into `deploy/artifacts` if it beats the baseline |
+| Mon 21/12 | each owner's report section and 2–3 slides; churn-by-segment and action matrix |
+| Tue 22/12 | report PDF and slides assembled; rehearsal 1 |
+| Wed 23/12 | freeze; record backup demo video; links checked from another machine; rehearsal 2 |
+| Thu 24/12 | presentation: each member presents their own part |
+
+Rules: push to a branch and open a draft PR the same day you start. Report blockers in the group chat the same day. If you slip by a day, the backup takes over: Dung covers data, Nituv05 covers modelling.
+
+## Role boundaries
 
 | Role | Own modules | Prerequisite | Required deliverables |
 | --- | --- | --- | --- |

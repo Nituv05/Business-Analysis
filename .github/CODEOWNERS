@@ -1,4 +1,33 @@
-# Leader reviews all code until actual teammate GitHub handles are assigned.
+# Fallback: the leader reviews everything not matched below.
 * @Nituv05
-# Add role-specific owners AFTER the fallback above; later matches take precedence.
-# Keep leader as co-owner of contracts, integration, config, API and CI.
+
+# Data Engineer
+/src/churn_capstone/preprocessing.py @dduhC @Nituv05
+/src/churn_capstone/data.py @dduhC @Nituv05
+/src/churn_capstone/synthetic_v3.py @dduhC @DucDung-1107
+/docs/data_dictionary*.md @dduhC
+
+# ML Classification
+/src/churn_capstone/classification.py @nldahust @Nituv05
+/src/churn_capstone/features.py @nldahust @dduhC
+
+# ML Segmentation
+/src/churn_capstone/segmentation*.py @DucDung-1107 @Nituv05
+/src/churn_capstone/*_v3.py @DucDung-1107
+/reports/segmentation/ @DucDung-1107
+
+# Data Analyst + report
+/src/churn_capstone/analysis.py @tantanpbc @Nituv05
+/reports/final/ @tantanpbc @DucDung-1107
+
+# Leader keeps shared interfaces, serving and CI (later rules take precedence)
+/src/churn_capstone/contracts.py @Nituv05
+/src/churn_capstone/bundles.py @Nituv05
+/src/churn_capstone/integration.py @Nituv05
+/src/churn_capstone/api.py @Nituv05
+/src/churn_capstone/monitoring.py @Nituv05
+/src/churn_capstone/cli.py @Nituv05
+/app/ @Nituv05
+/configs/ @Nituv05
+/deploy/ @Nituv05
+/.github/ @Nituv05
