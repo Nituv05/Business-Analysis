@@ -1,0 +1,19 @@
+{
+  "split": "validation",
+  "model_version": "classifier-real-90f6625c31bd-lr-baseline-v1",
+  "metrics": {
+    "rows": 2000,
+    "positives": 407,
+    "threshold": 0.51,
+    "roc_auc": 0.7670906653957501,
+    "pr_auc": 0.4877515610769653,
+    "precision": 0.40515933232169954,
+    "recall": 0.6560196560196561,
+    "f1": 0.50093808630394,
+    "tp": 267,
+    "fp": 392,
+    "fn": 140,
+    "tn": 1201
+  },
+  "note": "Validation only. The test split is reserved for the final locked evaluation."
+}

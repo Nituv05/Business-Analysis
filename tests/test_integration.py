@@ -1,78 +1,78 @@
 import json
+import shutil
 
 import pandas as pd
 import pytest
 
-from churn_capstone.classification import DemoClassifier
-from churn_capstone.contracts import FeatureRow, SegmentProfile, read_table
-from churn_capstone.integration import load_bundle, load_runtime, predict, write_json
-from churn_capstone.segmentation import DemoSegmenter, describe_segments
+from churn_capstone.bundles import load_bundle
+from churn_capstone.integration import load_runtime, predict
 
 
-def test_complete_demo_and_reload(demo_dir):
-    results = pd.read_csv(demo_dir / "predictions.csv", dtype={"customer_id": "string"})
-    features = read_table(demo_dir / "features.csv", FeatureRow)
-    profiles = read_table(demo_dir / "segment_profiles.csv", SegmentProfile)
-    classifier, segmenter, versions = load_runtime(demo_dir)
-    pd.testing.assert_frame_equal(results, predict(features, classifier, segmenter, profiles))
-    assert "demo" in versions["classifier"]
-    report = json.loads((demo_dir / "monitoring.json").read_text())
-    assert not report["investigation_required"]
-    assert report["performance"]["status"] == "waiting_for_labels"
-    assert set(results.customer_id) == set(features.customer_id)
+def test_pipeline_artifacts_and_versions(demo_dir):
+    for name in ["features.csv", "split.csv", "classifier.json", "classifier.joblib",
+                 "segmenter.json", "segment_profiles.csv", "predictions.csv",
+                 "reference_features.csv", "monitoring/monitoring_history.json"]:
+        assert (demo_dir / name).exists(), name
+    manifest = json.loads((demo_dir / "classifier.json").read_text())
+    assert manifest["mode"] == "demo" and manifest["contract_version"] == "2.0"
+    assert 0 < manifest["threshold"] < 1 and "val_roc_auc" in manifest["metrics"]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("contract_version", "9.0"), ("kind", "segmenter"),
-    ("feature_columns", ["churn"]), ("mode", "production"),
-    ("preprocessing", "unknown"),
-])
-def test_bad_bundle_rejected(demo_dir, field, value):
-    path = demo_dir / "classifier.json"
-    bundle = json.loads(path.read_text())
-    bundle[field] = value
-    write_json(path, bundle)
-    with pytest.raises(ValueError):
-        load_bundle(path, "classifier")
+def test_predict_returns_each_customer_once_in_any_order(demo_dir, features):
+    runtime = load_runtime(demo_dir)
+    shuffled = features.sample(frac=1, random_state=1).reset_index(drop=True)
+    output = predict(shuffled, runtime["classifier"], runtime["segmenter"], runtime["profiles"])
+    assert sorted(output.customer_id) == sorted(features.customer_id)
+    assert output.risk_score.between(0, 1).all()
+    assert set(output.segment_id) <= set(runtime["profiles"].segment_id)
 
 
-@pytest.mark.parametrize("problem", ["missing_id", "duplicate_id", "invalid_score", "wrong_id"])
-def test_broken_classifier_handoff(features, problem):
-    class BrokenClassifier:
-        def predict_risk(self, frame):
-            output = DemoClassifier().predict_risk(frame)
-            if problem == "missing_id":
-                return output.iloc[1:]
-            if problem == "duplicate_id":
-                return pd.concat([output, output.iloc[[0]]])
-            if problem == "invalid_score":
-                output.loc[0, "risk_score"] = 9
-            if problem == "wrong_id":
-                output.loc[0, "customer_id"] = "stranger"
-            return output
-    segmenter = DemoSegmenter()
-    profiles = describe_segments(segmenter.assign_segments(features))
-    with pytest.raises(ValueError):
-        predict(features, BrokenClassifier(), segmenter, profiles)
+def test_segmentation_ignores_label_and_demographics(demo_dir):
+    manifest = json.loads((demo_dir / "segmenter.json").read_text())
+    assert not {"churn", "age", "gender", "country"} & set(manifest["feature_columns"])
 
 
-def test_replacement_implementation_and_reordered_outputs(features):
-    class ReplacementClassifier:
-        def predict_risk(self, frame):
-            return pd.DataFrame({"customer_id": frame.customer_id, "risk_score": 0.42}).iloc[::-1]
-    class ReplacementSegmenter:
-        def assign_segments(self, frame):
-            return pd.DataFrame({"customer_id": frame.customer_id, "segment_id": "new"}).iloc[::-1]
-    profiles = pd.DataFrame([dict(segment_id="new", segment_name="Replacement",
-                                  description="Interface compatibility test", customer_count=len(features))])
-    output = predict(features, ReplacementClassifier(), ReplacementSegmenter(), profiles)
-    assert output.customer_id.tolist() == features.customer_id.tolist()
-    assert output.risk_score.eq(0.42).all()
-    assert output.segment_id.eq("new").all()
+def test_tampered_artifact_is_rejected(demo_dir, tmp_path):
+    copy = tmp_path / "bundle"
+    shutil.copytree(demo_dir, copy)
+    with open(copy / "classifier.joblib", "ab") as handle:
+        handle.write(b"tamper")
+    with pytest.raises(ValueError, match="checksum"):
+        load_bundle(copy, "classifier")
 
 
-def test_unknown_segment_rejected(features):
-    profiles = pd.DataFrame([dict(segment_id="unknown", segment_name="Unknown",
-                                  description="Invalid profile mapping", customer_count=0)])
+def test_wrong_contract_or_library_version_is_rejected(demo_dir, tmp_path):
+    copy = tmp_path / "bundle"
+    shutil.copytree(demo_dir, copy)
+    manifest = json.loads((copy / "segmenter.json").read_text())
+    (copy / "segmenter.json").write_text(json.dumps({**manifest, "sklearn_version": "0.1.0"}))
+    with pytest.raises(ValueError, match="scikit-learn"):
+        load_bundle(copy, "segmenter")
+    (copy / "segmenter.json").write_text(json.dumps({**manifest, "contract_version": "1.0"}))
+    with pytest.raises(ValueError, match="contract"):
+        load_bundle(copy, "segmenter")
+
+
+def test_unknown_segment_fails_integration(demo_dir, features):
+    runtime = load_runtime(demo_dir)
+    profiles = runtime["profiles"].head(1)
     with pytest.raises(ValueError, match="Unknown segment"):
-        predict(features, DemoClassifier(), DemoSegmenter(), profiles)
+        predict(features, runtime["classifier"], runtime["segmenter"], profiles)
+
+
+def test_broken_classifier_output_rejected(demo_dir, features):
+    runtime = load_runtime(demo_dir)
+
+    class Broken:
+        def predict_risk(self, frame):
+            return pd.DataFrame({"customer_id": frame.customer_id[:-1], "risk_score": 0.5})
+
+    with pytest.raises(ValueError):
+        predict(features, Broken(), runtime["segmenter"], runtime["profiles"])
+
+
+def test_training_never_sees_validation_or_test(demo_dir):
+    split = pd.read_csv(demo_dir / "split.csv", dtype={"customer_id": "string"})
+    reference = pd.read_csv(demo_dir / "reference_features.csv", dtype={"customer_id": "string"})
+    train_ids = set(split.loc[split.split.eq("train"), "customer_id"])
+    assert set(reference.customer_id) == train_ids

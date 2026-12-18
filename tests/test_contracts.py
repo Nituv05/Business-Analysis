@@ -1,81 +1,69 @@
 import pandas as pd
 import pytest
 
-from churn_capstone.contracts import Customer, FeatureRow, MonthlyBehavior, read_table, validate_table
-from churn_capstone.data import generate_demo, validate_inputs
-from churn_capstone.features import build_features
+from churn_capstone.contracts import (
+    BEHAVIOR_COLUMNS, FEATURE_COLUMNS, PROFILE_COLUMNS, FeatureRow, LabelRow, SplitRow,
+    feature_frame, read_table, validate_table,
+)
+from churn_capstone.features import make_split
 
 
-def test_reproducible(tables):
-    for expected, actual in zip(tables, generate_demo()):
-        pd.testing.assert_frame_equal(expected, actual)
+def test_feature_columns_are_profile_plus_behavior():
+    assert FEATURE_COLUMNS == PROFILE_COLUMNS + BEHAVIOR_COLUMNS
+    assert "customer_id" not in FEATURE_COLUMNS and "churn" not in FEATURE_COLUMNS
 
 
-@pytest.mark.parametrize("mutation", ["missing", "extra", "null", "duplicate", "id_type", "range"])
-def test_customer_contract_rejects_broken_handoffs(tables, mutation):
-    frame = tables[0].copy()
-    if mutation == "missing":
-        frame = frame.drop(columns="age")
-    elif mutation == "extra":
-        frame["churn"] = 0
-    elif mutation == "null":
-        frame.loc[0, "balance"] = None
-    elif mutation == "duplicate":
-        frame = pd.concat([frame, frame.iloc[[0]]])
-    elif mutation == "id_type":
-        frame["customer_id"] = range(len(frame))
-    elif mutation == "range":
-        frame.loc[0, "age"] = 200
+def test_features_roundtrip_with_string_ids(features, tmp_path):
+    path = tmp_path / "f.csv"
+    features.assign(customer_id="00" + features.customer_id).to_csv(path, index=False)
+    assert read_table(path, FeatureRow).customer_id.str.startswith("00").all()
+
+
+@pytest.mark.parametrize("column, value", [
+    ("age", 150), ("country", "Atlantis"), ("digital_transaction_share", 1.5),
+    ("products_number", 0), ("balance", float("inf")),
+])
+def test_invalid_values_rejected(features, column, value):
+    broken = features.head(3).copy()
+    broken[column] = broken[column].astype(object)
+    broken.loc[broken.index[0], column] = value
     with pytest.raises(ValueError):
-        validate_table(frame, Customer)
+        validate_table(broken, FeatureRow)
 
 
-def test_monthly_contracts(tables):
-    customers, behavior = tables
-    broken = behavior.copy()
-    broken.loc[0, "mobile_count"] += 1
-    with pytest.raises(ValueError, match="Channel"):
-        validate_table(broken, MonthlyBehavior)
-    broken = behavior.copy()
-    broken.loc[0, "customer_id"] = "unknown"
-    with pytest.raises(ValueError, match="unknown"):
-        validate_inputs(customers, broken)
-    broken = behavior.copy()
-    broken.loc[0, "month"] = "2026-13"
-    with pytest.raises(ValueError):
-        validate_inputs(customers, broken)
+def test_missing_extra_null_and_duplicate_rejected(features):
+    with pytest.raises(ValueError, match="missing columns"):
+        validate_table(features.drop(columns="tenure"), FeatureRow)
+    with pytest.raises(ValueError, match="unexpected"):
+        validate_table(features.assign(churn=0), FeatureRow)
+    with pytest.raises(ValueError, match="missing values"):
+        validate_table(features.assign(age=None), FeatureRow)
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_table(pd.concat([features.head(2), features.head(1)]), FeatureRow)
 
 
-def test_string_id_survives_csv(tmp_path, tables):
-    customers = tables[0].copy()
-    customers["customer_id"] = [f"{i:05d}" for i in range(len(customers))]
-    path = tmp_path / "customers.csv"
-    customers.to_csv(path, index=False)
-    assert read_table(path, Customer).iloc[0].customer_id == "00000"
+def test_unresolved_cannot_exceed_cases(features):
+    broken = features.head(2).copy()
+    broken["unresolved_cases_6m"] = broken.service_cases_6m + 1
+    with pytest.raises(ValueError, match="unresolved"):
+        validate_table(broken, FeatureRow)
 
 
-def test_future_and_partial_month_excluded(tables, features):
-    customers, behavior = tables
-    later = behavior.loc[behavior.month == "2026-03"].copy()
-    later["month"] = "2026-04"
-    pd.testing.assert_frame_equal(features, build_features(
-        customers, pd.concat([behavior, later]), "2026-04-15"
-    ))
-    march = behavior.loc[behavior.month == "2026-03"]
-    expected = march.groupby("customer_id").login_count.sum()
-    actual = build_features(customers, behavior, "2026-04-01", 1).set_index("customer_id")
-    pd.testing.assert_series_equal(actual.login_count, expected, check_names=False)
+def test_feature_frame_rejects_unknown_columns(features):
+    with pytest.raises(ValueError, match="Unknown feature"):
+        feature_frame(features, ["age", "churn"])
 
 
-def test_missing_activity_becomes_zero(tables):
-    customers, behavior = tables
-    customer_id = customers.iloc[0].customer_id
-    result = build_features(customers, behavior.loc[behavior.customer_id != customer_id], "2026-04-01")
-    row = result.loc[result.customer_id == customer_id].iloc[0]
-    assert row.login_count == row.transaction_count == row.mobile_share == 0
+def test_split_is_stratified_disjoint_and_deterministic(labels):
+    first, second = make_split(labels, 7), make_split(labels, 7)
+    pd.testing.assert_frame_equal(first, second)
+    validate_table(first, SplitRow)
+    assert set(first.customer_id) == set(labels.customer_id)
+    rates = first.merge(labels).groupby("split").churn.mean()
+    assert rates.max() - rates.min() < 0.05
+    assert first.split.value_counts(normalize=True)["train"] == pytest.approx(0.6, abs=0.02)
 
 
-def test_labels_rejected_as_features(features):
-    features["churn"] = 1
-    with pytest.raises(ValueError):
-        validate_table(features, FeatureRow)
+def test_labels_schema(labels):
+    validate_table(labels, LabelRow)
+    assert set(labels.churn) == {0, 1}

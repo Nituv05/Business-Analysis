@@ -1,86 +1,78 @@
-# Digital Bank Customer Churn — Team Backbone
+# Digital Bank Customer Churn — Prediction, Segmentation and Monitoring
 
-A runnable integration scaffold for a five-person Business Analytics capstone. All supplied data, risk scores and segments are **demo fixtures**. No real model has been trained, and no next-quarter predictive performance is claimed. No previous assignment data is used.
+Business question: which customers are at risk of leaving, and which behavioural segment do they belong to, so retention work can be targeted?
 
-Start with [Four-week delivery plan](docs/backbone/FOUR_WEEK_PLAN.md), [Team assignments](docs/backbone/TEAM_ASSIGNMENTS.md) and [I/O contracts](docs/backbone/CONTRACTS.md). The leader owns integration; members replace their module implementations while keeping contracts stable.
+The project combines the Kaggle **Bank Customer Churn** dataset (10,000 customers, static churn label) with a **Python-generated, label-free six-month behaviour extension**:
 
-## Static Kaggle preprocessing v1
+- transactions, app activity, inflows, failed payments and service cases (`src/churn_capstone/synthetic_v3.py`);
+- a churn classifier and a behavioural K-Means segmentation;
+- both models served by a FastAPI service and a Streamlit bank-staff workbench;
+- monitoring with a frozen reference, PSI and Evidently drift reports, delayed-label performance and retraining triggers.
 
-The supplied `data/raw/Bank Customer Churn Prediction.csv` is handled by a separate, deterministic preprocessing path; it does not replace the deliberately small demo fixture. Run:
-
-```bash
-churn preprocess --config configs/preprocess_v1.json
-```
-
-It writes cleaned customer attributes and a separate label table to `data/processed/kaggle_churn_v1/`, plus a SHA-256 provenance and quality manifest at `reports/data_quality/preprocess_v1_manifest.json`. Raw and processed customer-level files stay out of Git; commit the source code, config, data dictionary and reviewed manifest. See [the v1 data dictionary](docs/data_dictionary_v1.md). The source only supplies a static churn label: no next-quarter prediction or temporal validation is claimed.
-
-Behavioural augmentation and segmentation are a separate derived v2: `churn segment-v2 --config configs/segmentation_v2.json`. It preserves v1 as an immutable base, writes v2 customer-level augmentation to `data/processed/kaggle_churn_v2/`, and writes the aggregate decision evidence to `reports/segmentation/v2/` plus [the final business decision brief](docs/segmentation_v2_business_decision.md).
+> The source churn label has no date or horizon. Scores rank customers for review; they are not validated next-quarter probabilities. Behaviour is simulated and supports design and rehearsal, not causal claims.
 
 ## Setup
 
-Use Python 3.11 (CI also checks 3.12). From the repository root:
+Python 3.12 (3.11 also tested). From the repository root:
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[dev]'
-churn demo
 pytest -q
-ruff check src app tests
+churn demo            # whole pipeline on a fictional Kaggle-shaped fixture, no data needed
 ```
 
-Windows PowerShell: create with `py -3.11 -m venv .venv`, activate with `.venv\Scripts\Activate.ps1`; remaining commands are the same. If 3.11 is unavailable, Python 3.12 is supported. Avoid reusing another project's virtualenv.
+Real data: place the Kaggle file at `data/raw/Bank Customer Churn Prediction.csv`.
 
-## Run the application
+- Source: https://www.kaggle.com/datasets/gauravtopre/bank-customer-churn-dataset
+- SHA-256: `90f6625c31bdfcb0cde3b94c4f3004e43795e382921d0a5be67c4bd490b38818`
+- Licence on Kaggle: "Other". Raw data is not committed.
 
-Generate artifacts with `churn demo`, then keep these commands running in two terminals with the virtualenv activated:
+Then run:
 
 ```bash
-uvicorn churn_capstone.api:app --host 127.0.0.1 --port 8000
+churn run --config configs/project.json     # writes artifacts/project/
+python scripts/build_deploy_bundle.py       # refreshes deploy/artifacts/ for the hosted app
 ```
+
+Stages can run one at a time: `churn <stage> --config configs/project.json`, where stage is one of data, behavior, features, split, eda, classifier, segmentation, predict, monitor.
+
+## Run the application locally
 
 ```bash
-streamlit run app/streamlit_app.py
+CHURN_ARTIFACT_DIR=deploy/artifacts uvicorn churn_capstone.api:app --port 8000
+CHURN_ARTIFACT_DIR=deploy/artifacts streamlit run app/streamlit_app.py
 ```
 
-API docs: http://127.0.0.1:8000/docs. Dashboard: http://localhost:8501. The dashboard calls the API when a customer is looked up. `CHURN_API_URL` configures its API URL; `CHURN_ARTIFACT_DIR` configures the artifact folder for both processes. Restart the API after changing artifacts.
+- API docs: http://127.0.0.1:8000/docs
+- Dashboard: http://localhost:8501
+- `CHURN_API_URL` points the dashboard to the API.
 
-Try the API using [the checked-in request](examples/predict_request.json):
+Hosting: see [Deployment](docs/backbone/DEPLOY.md) (Docker image plus Render blueprint). Live links: _add after the Render deploy_.
 
-```bash
-curl -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' --data-binary @examples/predict_request.json
-```
+## Current results (validation split, real data)
 
-## Independent workstreams
+| Component | Result |
+| --- | --- |
+| Classifier: class-weighted Logistic Regression (reference baseline) | ROC-AUC 0.767, PR-AUC 0.488, recall 0.656, precision 0.405 at threshold 0.51 |
+| Segmenter: K-Means k=2 on behaviour only | silhouette 0.40; static churn 14.4% (Established digital routine) vs 27.0% (Thin digital relationship) |
+| Monitoring | stable batch: no alerts; shifted batch: 5 features drifted; invalid batch rejected |
 
-```bash
-churn data
-churn features
-churn eda
-churn classifier
-churn segmentation
-churn predict
-churn monitor
-```
+The Random Forest / XGBoost comparison and the final held-out test evaluation belong to the Classification workstream. Ship the selected model through `bundles.save_bundle`.
 
-Stages read and write `artifacts/demo/` by default. `churn demo` runs all stages in dependency order. `--output` chooses a separate directory and `--config` selects a config file. Running a stage with missing dependencies fails visibly. Classifier and segmentation stages are scaffold builders, not training commands.
+## Structure
 
-The current monitor compares the fixture with its own snapshot, so initial drift is zero. Real incoming batches must use a **frozen training reference**, rather than regenerating the reference every time. See [Monitoring](docs/backbone/MONITORING.md).
-
-## Structure and handoff
-
-- `src/churn_capstone/`: contracts, role modules, integration, CLI and API.
-- `app/`: Streamlit interface.
-- `examples/`: versioned miniature I/O fixtures, safe to commit.
-- `configs/`: explicit demo settings.
-- `tests/`: contracts, model substitution, temporal boundaries, API and monitoring checks.
-- `docs/backbone/`: assignments, dictionary, decisions and collaboration instructions.
-- `.github/`: CI, ownership, pull request and task templates.
-
-Generated artifacts, virtualenvs, secrets and raw datasets are ignored. Never use notebooks as the only integration interface. Model owners supply importable Python implementations and preprocessing artifacts.
+- `src/churn_capstone/`: contracts (v2), preprocessing, synthetic behaviour, features/split, classification, segmentation, bundles, integration, monitoring, CLI, API.
+- `app/`: Streamlit workbench (lookup, segments, model, monitoring).
+- `deploy/`: committed serving artifacts, pinned constraints, start script. Also `Dockerfile` and `render.yaml`.
+- `notebooks/monitoring_report.ipynb`: monitoring deliverable.
+- `reports/`: segmentation outputs and the LaTeX report.
+- `docs/backbone/`: contracts, monitoring, deployment, assignments, decisions.
+- `examples/`: contract v2 I/O fixtures (`python scripts/make_examples.py`).
 
 ## Team workflow
 
-Create a branch per task, run checks, and open a pull request. Do not merge a changed shared contract without coordinating all affected owners. [GitHub setup](docs/backbone/GITHUB_WORKFLOW.md) explains branch protection: CODEOWNERS and CI files alone do not enforce merge restrictions.
+Use one branch per task, run `ruff check src app tests scripts` and `pytest -q`, and open a PR against `main`. Shared contract changes need leader review. See [Team assignments](docs/backbone/TEAM_ASSIGNMENTS.md) and [GitHub workflow](docs/backbone/GITHUB_WORKFLOW.md).
 
-The instructor's next-quarter target, official source mapping and synthetic generation assumptions still require team decisions documented in [Open decisions](docs/backbone/DECISIONS.md). Course rules require student-authored code: use this AI-generated scaffold transparently as permitted, and have each owner understand and author their substantive work.
+Course rules require student-authored work. AI-assisted scaffolding and integration code are disclosed here, and each owner must understand and present their own part.

@@ -10,6 +10,14 @@
 - All model outputs align by unique customer ID; each segment must have a profile.
 - Numeric dependencies use bounded ranges; CI checks supported Python versions. A fully pinned reproducibility lock should be generated when the substantive modeling stack is agreed.
 
+## Decided on 2026-12-18 (contract v2)
+
+- The static Kaggle label is used for a customer-level stratified 60/20/20 split (seed 2026), frozen in `split.csv`. Scores are described as ranking a static historical outcome, not next-quarter probability. The instructor still needs to confirm this framing; until then, state it as a limitation.
+- One feature table (profile + v3 behaviour). Bundles declare their own columns.
+- Persistence is joblib plus a checksummed manifest. The deploy pins scikit-learn.
+- Hosting is Docker on Render free (API and dashboard as two services). The public app serves only held-out Kaggle test customers.
+- Monitoring uses a frozen training reference, three simulated batches, the PSI and performance guardrails in `MONITORING.md`, and Evidently reports.
+
 ## Open decisions blocking substantive modeling
 
 | Decision | Owners | Evidence / required action |

@@ -1,0 +1,22 @@
+# Render Blueprint: New > Blueprint, select this repository, then Apply.
+# After the API is live, set CHURN_API_URL on the dashboard to the API's public URL
+# (https://<api-name>.onrender.com) and redeploy the dashboard.
+services:
+  - type: web
+    name: bank-churn-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh deploy/start.sh api
+    healthCheckPath: /health
+    autoDeploy: true
+  - type: web
+    name: bank-churn-dashboard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh deploy/start.sh dashboard
+    autoDeploy: true
+    envVars:
+      - key: CHURN_API_URL
+        sync: false

@@ -1,0 +1,15 @@
+{
+  "contract_version": "2.0",
+  "mode": "real",
+  "output_dir": "artifacts/project",
+  "raw_path": "data/raw/Bank Customer Churn Prediction.csv",
+  "seed": 42,
+  "behavior_seed": 20261026,
+  "split_seed": 2026,
+  "segmentation_seed": 20261026,
+  "classifier_tag": "lr-baseline-v1",
+  "segmenter_tag": "kmeans-k2-v3",
+  "evidently": true,
+  "monitoring": {"psi_threshold": 0.2, "drifted_share_for_review": 0.25, "min_labeled_rows": 200,
+                 "recall_tolerance": 0.10, "roc_auc_tolerance": 0.05}
+}

@@ -2,11 +2,109 @@
   "$defs": {
     "FeatureRow": {
       "additionalProperties": false,
+      "description": "Model input: profile attributes plus behaviour snapshot.",
       "properties": {
         "customer_id": {
           "minLength": 1,
           "pattern": "^\\S+$",
           "title": "Customer Id",
+          "type": "string"
+        },
+        "transaction_count_6m": {
+          "minimum": 0,
+          "title": "Transaction Count 6M",
+          "type": "integer"
+        },
+        "transaction_amount_6m": {
+          "minimum": 0,
+          "title": "Transaction Amount 6M",
+          "type": "number"
+        },
+        "digital_transaction_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Digital Transaction Share",
+          "type": "number"
+        },
+        "cash_withdrawal_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Cash Withdrawal Share",
+          "type": "number"
+        },
+        "app_active_days_6m": {
+          "maximum": 186,
+          "minimum": 0,
+          "title": "App Active Days 6M",
+          "type": "integer"
+        },
+        "app_sessions_6m": {
+          "minimum": 0,
+          "title": "App Sessions 6M",
+          "type": "integer"
+        },
+        "failed_payments_6m": {
+          "minimum": 0,
+          "title": "Failed Payments 6M",
+          "type": "integer"
+        },
+        "inflow_6m": {
+          "minimum": 0,
+          "title": "Inflow 6M",
+          "type": "number"
+        },
+        "inflow_months": {
+          "maximum": 6,
+          "minimum": 0,
+          "title": "Inflow Months",
+          "type": "integer"
+        },
+        "outflow_6m": {
+          "minimum": 0,
+          "title": "Outflow 6M",
+          "type": "number"
+        },
+        "service_cases_6m": {
+          "minimum": 0,
+          "title": "Service Cases 6M",
+          "type": "integer"
+        },
+        "unresolved_cases_6m": {
+          "minimum": 0,
+          "title": "Unresolved Cases 6M",
+          "type": "integer"
+        },
+        "inflow_trend_ratio": {
+          "title": "Inflow Trend Ratio",
+          "type": "number"
+        },
+        "unresolved_case_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Unresolved Case Share",
+          "type": "number"
+        },
+        "credit_score": {
+          "maximum": 850,
+          "minimum": 300,
+          "title": "Credit Score",
+          "type": "integer"
+        },
+        "country": {
+          "enum": [
+            "France",
+            "Germany",
+            "Spain"
+          ],
+          "title": "Country",
+          "type": "string"
+        },
+        "gender": {
+          "enum": [
+            "Female",
+            "Male"
+          ],
+          "title": "Gender",
           "type": "string"
         },
         "age": {
@@ -15,47 +113,67 @@
           "title": "Age",
           "type": "integer"
         },
+        "tenure": {
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Tenure",
+          "type": "integer"
+        },
         "balance": {
           "minimum": 0,
           "title": "Balance",
           "type": "number"
         },
-        "transaction_count": {
-          "minimum": 0,
-          "title": "Transaction Count",
+        "products_number": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Products Number",
           "type": "integer"
         },
-        "transaction_amount": {
-          "minimum": 0,
-          "title": "Transaction Amount",
-          "type": "number"
-        },
-        "login_count": {
-          "minimum": 0,
-          "title": "Login Count",
-          "type": "integer"
-        },
-        "complaint_count": {
-          "minimum": 0,
-          "title": "Complaint Count",
-          "type": "integer"
-        },
-        "mobile_share": {
+        "credit_card": {
           "maximum": 1,
           "minimum": 0,
-          "title": "Mobile Share",
+          "title": "Credit Card",
+          "type": "integer"
+        },
+        "active_member": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Active Member",
+          "type": "integer"
+        },
+        "estimated_salary": {
+          "minimum": 0,
+          "title": "Estimated Salary",
           "type": "number"
         }
       },
       "required": [
         "customer_id",
+        "transaction_count_6m",
+        "transaction_amount_6m",
+        "digital_transaction_share",
+        "cash_withdrawal_share",
+        "app_active_days_6m",
+        "app_sessions_6m",
+        "failed_payments_6m",
+        "inflow_6m",
+        "inflow_months",
+        "outflow_6m",
+        "service_cases_6m",
+        "unresolved_cases_6m",
+        "inflow_trend_ratio",
+        "unresolved_case_share",
+        "credit_score",
+        "country",
+        "gender",
         "age",
+        "tenure",
         "balance",
-        "transaction_count",
-        "transaction_amount",
-        "login_count",
-        "complaint_count",
-        "mobile_share"
+        "products_number",
+        "credit_card",
+        "active_member",
+        "estimated_salary"
       ],
       "title": "FeatureRow",
       "type": "object"
@@ -64,7 +182,7 @@
   "additionalProperties": false,
   "properties": {
     "contract_version": {
-      "const": "1.0",
+      "const": "2.0",
       "title": "Contract Version",
       "type": "string"
     },

@@ -1,42 +1,43 @@
-"""Data Engineer seam: replace fixture generation with documented real generation."""
+"""Data Engineer seam: raw source loading and a fictional Kaggle-shaped fixture.
+
+`generate_demo_raw` lets CI and teammates run the real pipeline without the
+Kaggle file. Its values are fictional; the churn relationship is a plumbing
+assumption so models have something to learn, not an estimate of real behaviour.
+"""
 import numpy as np
 import pandas as pd
 
-from .contracts import Customer, MonthlyBehavior, validate_table
+RAW_COLUMNS = (
+    "customer_id", "credit_score", "country", "gender", "age", "tenure", "balance",
+    "products_number", "credit_card", "active_member", "estimated_salary", "churn",
+)
 
 
-def generate_demo(seed: int = 42, n_customers: int = 24):
-    if n_customers < 2:
-        raise ValueError("At least two customers required")
+def generate_demo_raw(seed: int = 42, n_customers: int = 600) -> pd.DataFrame:
+    """Return a fictional table with the Kaggle source header and value domains."""
+    if n_customers < 50:
+        raise ValueError("At least 50 customers required for stratified splits")
     rng = np.random.default_rng(seed)
-    customers = pd.DataFrame({
-        "customer_id": [f"DEMO-{i:04d}" for i in range(n_customers)],
-        "age": rng.integers(18, 76, n_customers),
-        "balance": rng.uniform(0, 100000, n_customers).round(2),
-        "country": rng.choice(["France", "Germany", "Spain"], n_customers),
-    })
-    rows = []
-    for customer_id in customers.customer_id:
-        for month in ["2026-01", "2026-02", "2026-03"]:
-            count = int(rng.integers(0, 50))
-            mobile, atm, branch = map(int, rng.multinomial(count, [0.7, 0.2, 0.1]))
-            rows.append(dict(
-                customer_id=customer_id, month=month, transaction_count=count,
-                transaction_amount=round(float(count * rng.uniform(10, 100)), 2),
-                login_count=int(rng.integers(0, 60)), complaint_count=int(rng.integers(0, 3)),
-                mobile_count=mobile, atm_count=atm, branch_count=branch,
-            ))
-    behavior = pd.DataFrame(rows)
-    validate_inputs(customers, behavior)
-    return customers, behavior
-
-
-def validate_inputs(customers, behavior):
-    validate_table(customers, Customer)
-    validate_table(behavior, MonthlyBehavior)
-    if not set(behavior.customer_id).issubset(set(customers.customer_id)):
-        raise ValueError("Behavior contains unknown customer IDs")
-    return {
-        "status": "passed", "customer_rows": len(customers),
-        "behavior_rows": len(behavior), "missing_values": 0, "duplicate_keys": 0,
-    }
+    age = np.clip(rng.normal(39, 10, n_customers).round(), 18, 92).astype(int)
+    country = rng.choice(["France", "Germany", "Spain"], n_customers, p=[0.5, 0.25, 0.25])
+    products = rng.choice([1, 2, 3, 4], n_customers, p=[0.5, 0.46, 0.03, 0.01])
+    active = rng.binomial(1, 0.52, n_customers)
+    has_balance = rng.random(n_customers) < 0.64
+    balance = np.where(has_balance, rng.normal(120000, 30000, n_customers).clip(1000), 0.0)
+    logit = (-1.6 + 0.07 * (age - 39) - 0.9 * active + 0.7 * (country == "Germany")
+             + 1.8 * (products >= 3) - 0.5 * (products == 2))
+    churn = rng.binomial(1, 1 / (1 + np.exp(-logit)))
+    return pd.DataFrame({
+        "customer_id": [f"DEMO{i:05d}" for i in range(n_customers)],
+        "credit_score": np.clip(rng.normal(650, 96, n_customers).round(), 350, 850).astype(int),
+        "country": country,
+        "gender": rng.choice(["Female", "Male"], n_customers, p=[0.45, 0.55]),
+        "age": age,
+        "tenure": rng.integers(0, 11, n_customers),
+        "balance": balance.round(2),
+        "products_number": products,
+        "credit_card": rng.binomial(1, 0.7, n_customers),
+        "active_member": active,
+        "estimated_salary": rng.uniform(1000, 200000, n_customers).round(2),
+        "churn": churn,
+    }).loc[:, list(RAW_COLUMNS)]

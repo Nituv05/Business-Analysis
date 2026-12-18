@@ -1,9 +1,14 @@
 {
-  "contract_version": "1.0",
+  "contract_version": "2.0",
   "mode": "demo",
+  "output_dir": "artifacts/demo",
   "seed": 42,
-  "n_customers": 24,
-  "as_of_date": "2026-04-01",
-  "observation_months": 3,
-  "psi_threshold": 0.2
+  "n_customers": 600,
+  "behavior_seed": 20261026,
+  "split_seed": 2026,
+  "segmentation_seed": 20261026,
+  "classifier_tag": "lr-baseline-v1",
+  "segmenter_tag": "kmeans-k2-v3",
+  "evidently": false,
+  "monitoring": {"psi_threshold": 0.2, "min_labeled_rows": 30}
 }

@@ -1,31 +1,17 @@
-"""Leader-owned joins and artifact validation. Never depend on output row order."""
+"""Leader-owned joins and artifact loading. Never depend on output row order."""
 import json
 from pathlib import Path
 
-from . import classification, segmentation
-from .contracts import (
-    CONTRACT_VERSION, FEATURE_COLUMNS, FeatureRow, RiskRow, SegmentProfile, SegmentRow,
-    same_customers, validate_table,
-)
+from .bundles import load_bundle
+from .classification import SklearnClassifier
+from .contracts import FeatureRow, RiskRow, SegmentProfile, SegmentRow, read_table, same_customers, validate_table
+from .segmentation import SklearnSegmenter
 
 
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-
-
-def load_bundle(path, kind):
-    bundle = json.loads(Path(path).read_text(encoding="utf-8"))
-    if bundle.get("contract_version") != CONTRACT_VERSION:
-        raise ValueError("Incompatible contract version")
-    if bundle.get("kind") != kind or bundle.get("feature_columns") != list(FEATURE_COLUMNS):
-        raise ValueError("Incompatible bundle kind or feature schema")
-    if bundle.get("mode") != "demo" or not bundle.get("model_version"):
-        raise ValueError("This backbone loader only supports explicit demo bundles")
-    if bundle.get("preprocessing") != "identity-demo-v1":
-        raise ValueError("Unsupported preprocessing")
-    return bundle
 
 
 def predict(features, classifier, segmenter, profiles):
@@ -44,10 +30,26 @@ def predict(features, classifier, segmenter, profiles):
 
 
 def load_runtime(directory):
+    """Load both verified bundles and segment profiles; fail loudly on any mismatch."""
     directory = Path(directory)
-    classifier_bundle = load_bundle(directory / "classifier.json", "classifier")
-    segmenter_bundle = load_bundle(directory / "segmenter.json", "segmenter")
-    return classification.load_model(classifier_bundle), segmentation.load_model(segmenter_bundle), {
-        "classifier": classifier_bundle["model_version"],
-        "segmenter": segmenter_bundle["model_version"],
+    model, classifier_manifest = load_bundle(directory, "classifier")
+    classifier = SklearnClassifier(model, classifier_manifest["feature_columns"],
+                                   classifier_manifest["model_version"])
+    model, segmenter_manifest = load_bundle(directory, "segmenter")
+    if not segmenter_manifest.get("segment_map"):
+        raise ValueError("segmenter: manifest needs a segment_map")
+    segmenter = SklearnSegmenter(model, segmenter_manifest["feature_columns"],
+                                 segmenter_manifest["segment_map"], segmenter_manifest["model_version"])
+    profiles = read_table(directory / "segment_profiles.csv", SegmentProfile)
+    if set(segmenter_manifest["segment_map"].values()) - set(profiles.segment_id):
+        raise ValueError("segmenter: every mapped segment needs a profile")
+    if classifier_manifest["mode"] != segmenter_manifest["mode"]:
+        raise ValueError("Classifier and segmenter come from different modes (demo vs real)")
+    return {
+        "classifier": classifier, "segmenter": segmenter, "profiles": profiles,
+        "mode": classifier_manifest["mode"],
+        "threshold": classifier_manifest["threshold"],
+        "versions": {"classifier": classifier_manifest["model_version"],
+                     "segmenter": segmenter_manifest["model_version"]},
+        "manifests": {"classifier": classifier_manifest, "segmenter": segmenter_manifest},
     }

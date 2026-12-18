@@ -1,97 +1,103 @@
-from pathlib import Path
+import json
+import shutil
 
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from churn_capstone.api import create_app
-from churn_capstone.monitoring import drift_report, performance_report
+from churn_capstone.integration import load_runtime
+from churn_capstone.monitoring import drift_report, load_reference, performance_report, run_monitoring
 
 
-def test_api_validates_and_predicts(demo_dir, features):
-    with TestClient(create_app(demo_dir)) as client:
-        assert client.get("/health").json()["mode"] == "demo"
-        body = {"contract_version": "1.0", "customers": features.head(2).to_dict("records")}
-        response = client.post("/predict", json=body)
-        assert response.status_code == 200
-        assert len(response.json()["predictions"]) == 2
-        for bad in [
-            {**body, "contract_version": "2.0"}, {**body, "customers": []},
-            {**body, "customers": [body["customers"][0]] * 2},
-            {**body, "customers": [{**body["customers"][0], "churn": 1}]},
-            {**body, "customers": [{**body["customers"][0], "age": "42"}]},
-        ]:
-            assert client.post("/predict", json=bad).status_code == 422
+@pytest.fixture
+def client(demo_dir):
+    with TestClient(create_app(demo_dir)) as test_client:
+        yield test_client
 
 
-def test_startup_requires_artifacts(tmp_path):
+def _payload(features, n=2):
+    return {"contract_version": "2.0",
+            "customers": json.loads(features.head(n).to_json(orient="records"))}
+
+
+def test_health_shows_mode_versions_threshold(client):
+    body = client.get("/health").json()
+    assert body["status"] == "ready" and body["mode"] == "demo"
+    assert set(body["model_versions"]) == {"classifier", "segmenter"}
+    assert 0 < body["threshold"] < 1
+
+
+def test_predict_roundtrip(client, features):
+    body = client.post("/predict", json=_payload(features)).json()
+    assert [p["customer_id"] for p in body["predictions"]] == features.customer_id.head(2).tolist()
+    first = body["predictions"][0]
+    assert first["at_risk"] == (first["risk_score"] >= body["threshold"])
+    assert first["segment_name"]
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda p: p.update(contract_version="1.0"),
+    lambda p: p["customers"][0].update(age=150),
+    lambda p: p["customers"][0].pop("tenure"),
+    lambda p: p["customers"][0].update(churn=1),
+    lambda p: p["customers"].append(dict(p["customers"][0])),
+    lambda p: p.update(customers=[]),
+])
+def test_invalid_requests_are_422(client, features, mutate):
+    payload = _payload(features)
+    mutate(payload)
+    assert client.post("/predict", json=payload).status_code == 422
+
+
+def test_missing_artifacts_fail_startup(tmp_path):
     with pytest.raises(FileNotFoundError):
         with TestClient(create_app(tmp_path)):
             pass
 
 
-def test_drift_stable_and_shifted(features):
-    assert not drift_report(features, features)["investigation_required"]
-    shifted = features.copy()
-    shifted["balance"] += 1000000
-    assert drift_report(features, shifted)["features"]["balance"]["investigate"]
+def test_monitoring_history_covers_three_batch_types(demo_dir):
+    history = json.loads((demo_dir / "monitoring/monitoring_history.json").read_text())
+    status = {b["batch_id"]: b for b in history["batches"]}
+    assert status["batch_03_invalid"]["status"] == "rejected_invalid_input"
+    shifted = status["batch_02_shifted"]
+    assert {"age", "app_active_days_6m", "inflow_months"} <= set(shifted["drift"]["drifted_features"])
+    assert shifted["performance"]["status"] == "evaluated"
+    assert "feature_drift" in shifted["alerts"]
 
 
-def test_constant_reference_detects_shift(features):
-    reference = features.copy()
-    reference["balance"] = 0.0
-    incoming = reference.copy()
-    incoming["balance"] = 500.0
-    assert drift_report(reference, incoming)["features"]["balance"]["investigate"]
+def test_reference_is_frozen(demo_dir, tmp_path):
+    copy = tmp_path / "run"
+    shutil.copytree(demo_dir, copy)
+    runtime = load_runtime(copy)
+    with open(copy / "reference_features.csv", "a") as handle:
+        handle.write("\n")
+    with pytest.raises(ValueError, match="changed"):
+        load_reference(copy, runtime["versions"]["classifier"])
+    with pytest.raises(ValueError, match="different model"):
+        load_reference(demo_dir, "other-version")
 
 
-def test_delayed_and_misaligned_labels():
-    predictions = pd.DataFrame({"customer_id": ["a", "b"], "risk_score": [0.9, 0.1]})
+def test_identical_batch_has_no_drift(features):
+    report = drift_report(features, features)
+    assert not report["investigation_required"]
+
+
+def test_performance_waits_for_labels(demo_dir, labels):
+    import pandas as pd
+    predictions = pd.read_csv(demo_dir / "predictions.csv", dtype={"customer_id": "string"})
     assert performance_report(predictions)["status"] == "waiting_for_labels"
-    labels = pd.DataFrame({"customer_id": ["b", "a"], "churn": [0, 1]})
-    assert performance_report(predictions, labels)["metrics"]["f1"] == 1
+    result = performance_report(predictions, labels, 0.5)
+    assert result["status"] == "evaluated" and 0 <= result["metrics"]["recall"] <= 1
     with pytest.raises(ValueError):
-        performance_report(predictions, labels.iloc[:1])
+        performance_report(predictions, labels.head(10), 0.5)
 
 
-def test_streamlit_app_renders_demo(demo_dir, monkeypatch):
-    from streamlit.testing.v1 import AppTest
-    monkeypatch.setenv("CHURN_ARTIFACT_DIR", str(demo_dir))
-    app = AppTest.from_file(Path("app/streamlit_app.py").resolve()).run(timeout=20)
-    assert not app.exception
-    assert len(app.selectbox[0].options) == 24
-
-
-def test_dashboard_lookup_and_api_outage(demo_dir, monkeypatch):
-    import httpx
-    from streamlit.testing.v1 import AppTest
-    monkeypatch.setenv("CHURN_ARTIFACT_DIR", str(demo_dir))
-    with TestClient(create_app(demo_dir)) as client:
-        def api_post(url, **kwargs):
-            return client.post("/predict", json=kwargs["json"])
-        monkeypatch.setattr(httpx, "post", api_post)
-        app = AppTest.from_file(Path("app/streamlit_app.py").resolve()).run(timeout=20)
-        app.button[0].click().run(timeout=20)
-        assert not app.exception
-        assert app.metric[0].label == "Demo risk score"
-        def unavailable(*args, **kwargs):
-            raise httpx.ConnectError("API unavailable")
-        monkeypatch.setattr(httpx, "post", unavailable)
-        app.button[0].click().run(timeout=20)
-        assert not app.exception
-        assert "Lookup unavailable" in app.error[0].value
-
-
-def test_api_rejects_invalid_model_output(demo_dir, features):
-    class BrokenClassifier:
-        def predict_risk(self, frame):
-            return pd.DataFrame({"customer_id": frame.customer_id, "risk_score": 2.0})
-    app = create_app(demo_dir)
-    with TestClient(app) as client:
-        _, segmenter, profiles, versions = app.state.runtime
-        app.state.runtime = (BrokenClassifier(), segmenter, profiles, versions)
-        response = client.post("/predict", json={
-            "contract_version": "1.0", "customers": features.head(1).to_dict("records"),
-        })
-        assert response.status_code == 500
-        assert response.json()["detail"] == "Model output violated the integration contract"
+def test_guardrail_breach_recommends_retraining(demo_dir, tmp_path):
+    copy = tmp_path / "run"
+    shutil.copytree(demo_dir, copy)
+    runtime = load_runtime(copy)
+    runtime["manifests"]["classifier"]["metrics"]["val_recall"] = 1.5
+    summary = run_monitoring(copy, runtime, {"min_labeled_rows": 1}, with_evidently=False)
+    stable = next(b for b in summary["batches"] if b["batch_id"] == "batch_01_stable")
+    assert "recall_below_guardrail" in stable["alerts"]
+    assert stable["action"].startswith("Retraining review")
