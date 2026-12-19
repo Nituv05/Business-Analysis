@@ -1,0 +1,178 @@
+{
+  "policy": {
+    "psi_threshold": 0.2,
+    "drifted_share_for_review": 0.25,
+    "min_labeled_rows": 200,
+    "recall_tolerance": 0.1,
+    "roc_auc_tolerance": 0.05
+  },
+  "baseline_validation": {
+    "val_rows": 2000,
+    "val_positives": 407,
+    "val_threshold": 0.51,
+    "val_roc_auc": 0.7670906653957501,
+    "val_pr_auc": 0.4877515610769653,
+    "val_precision": 0.40515933232169954,
+    "val_recall": 0.6560196560196561,
+    "val_f1": 0.50093808630394,
+    "val_tp": 267,
+    "val_fp": 392,
+    "val_fn": 140,
+    "val_tn": 1201
+  },
+  "reference_rows": 6000,
+  "batches": [
+    {
+      "batch_id": "batch_01_stable",
+      "model_versions": {
+        "classifier": "classifier-real-90f6625c31bd-lr-baseline-v1",
+        "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
+      },
+      "status": "scored",
+      "rows": 1000,
+      "score_mean": 0.4287369915966175,
+      "flagged_share": 0.353,
+      "segment_share": {
+        "segment_high_digital": 0.515,
+        "segment_lower_digital": 0.485
+      },
+      "drift": {
+        "drifted_features": [],
+        "drifted_share": 0.0,
+        "psi": {
+          "credit_score": 0.0112,
+          "country": 0.0024,
+          "gender": 0.0019,
+          "age": 0.009,
+          "tenure": 0.0045,
+          "balance": 0.0111,
+          "products_number": 0.0023,
+          "credit_card": 0.0,
+          "active_member": 0.0001,
+          "estimated_salary": 0.013,
+          "transaction_count_6m": 0.016,
+          "transaction_amount_6m": 0.0106,
+          "digital_transaction_share": 0.0057,
+          "cash_withdrawal_share": 0.0048,
+          "app_active_days_6m": 0.0084,
+          "app_sessions_6m": 0.0066,
+          "failed_payments_6m": 0.0,
+          "inflow_6m": 0.0048,
+          "inflow_months": 0.0032,
+          "outflow_6m": 0.0132,
+          "service_cases_6m": 0.0,
+          "unresolved_cases_6m": 0.0015,
+          "inflow_trend_ratio": 0.0145,
+          "unresolved_case_share": 0.0016
+        }
+      },
+      "performance": {
+        "status": "evaluated",
+        "metrics": {
+          "rows": 1000,
+          "positives": 208,
+          "threshold": 0.51,
+          "roc_auc": 0.7866890054390054,
+          "pr_auc": 0.5196434695505318,
+          "precision": 0.41076487252124644,
+          "recall": 0.6971153846153846,
+          "f1": 0.5169340463458111,
+          "tp": 145,
+          "fp": 208,
+          "fn": 63,
+          "tn": 584
+        }
+      },
+      "alerts": [],
+      "action": "No action.",
+      "evidently_report": "evidently_batch_01_stable.html"
+    },
+    {
+      "batch_id": "batch_02_shifted",
+      "model_versions": {
+        "classifier": "classifier-real-90f6625c31bd-lr-baseline-v1",
+        "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
+      },
+      "status": "scored",
+      "rows": 1000,
+      "score_mean": 0.5786489274767592,
+      "flagged_share": 0.595,
+      "segment_share": {
+        "segment_high_digital": 0.502,
+        "segment_lower_digital": 0.498
+      },
+      "drift": {
+        "drifted_features": [
+          "age",
+          "app_active_days_6m",
+          "app_sessions_6m",
+          "inflow_6m",
+          "inflow_months"
+        ],
+        "drifted_share": 0.20833333333333334,
+        "psi": {
+          "credit_score": 0.0127,
+          "country": 0.0022,
+          "gender": 0.0014,
+          "age": 0.8129,
+          "tenure": 0.0099,
+          "balance": 0.0118,
+          "products_number": 0.0006,
+          "credit_card": 0.0003,
+          "active_member": 0.1798,
+          "estimated_salary": 0.0195,
+          "transaction_count_6m": 0.0101,
+          "transaction_amount_6m": 0.0168,
+          "digital_transaction_share": 0.0088,
+          "cash_withdrawal_share": 0.0091,
+          "app_active_days_6m": 5.9044,
+          "app_sessions_6m": 5.872,
+          "failed_payments_6m": 0.0003,
+          "inflow_6m": 0.6524,
+          "inflow_months": 4.6428,
+          "outflow_6m": 0.0189,
+          "service_cases_6m": 0.0007,
+          "unresolved_cases_6m": 0.0018,
+          "inflow_trend_ratio": 0.0091,
+          "unresolved_case_share": 0.0024
+        }
+      },
+      "performance": {
+        "status": "evaluated",
+        "metrics": {
+          "rows": 1000,
+          "positives": 199,
+          "threshold": 0.51,
+          "roc_auc": 0.7665041813311251,
+          "pr_auc": 0.4605454810101162,
+          "precision": 0.28907563025210087,
+          "recall": 0.864321608040201,
+          "f1": 0.4332493702770781,
+          "tp": 172,
+          "fp": 423,
+          "fn": 27,
+          "tn": 378
+        }
+      },
+      "alerts": [
+        "feature_drift"
+      ],
+      "action": "Investigate drifted features; keep serving the current model.",
+      "evidently_report": "evidently_batch_02_shifted.html"
+    },
+    {
+      "batch_id": "batch_03_invalid",
+      "model_versions": {
+        "classifier": "classifier-real-90f6625c31bd-lr-baseline-v1",
+        "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
+      },
+      "status": "rejected_invalid_input",
+      "rows": 20,
+      "error": "FeatureRow: missing columns ['tenure'], unexpected []",
+      "alerts": [
+        "schema_or_value_violation"
+      ],
+      "action": "Fix the feed; batch not scored."
+    }
+  ]
+}

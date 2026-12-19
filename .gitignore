@@ -7,6 +7,9 @@ __pycache__/
 .env
 .DS_Store
 artifacts/
+# Serving artifacts for the hosted app are committed deliberately.
+!deploy/artifacts/
+build/
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*
@@ -35,3 +38,6 @@ reports/final/*.log
 reports/final/*.lot
 reports/final/*.out
 reports/final/*.toc
+reports/final/*.fdb_latexmk
+reports/final/*.fls
+reports/final/*.synctex.gz

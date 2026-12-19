@@ -1,45 +1,172 @@
-"""Run from repository root: streamlit run app/streamlit_app.py."""
+"""Bank-staff retention workbench. Run from repository root: streamlit run app/streamlit_app.py."""
 import json
 import os
 from pathlib import Path
 
 import httpx
+import pandas as pd
 import streamlit as st
 
 from churn_capstone.contracts import CONTRACT_VERSION, FeatureRow, SegmentProfile, read_table
 
-st.set_page_config(page_title="Bank retention demo", layout="wide")
-st.title("Customer retention workbench")
-st.warning("Demo data and rule-based scores. These are not validated churn predictions.")
+st.set_page_config(page_title="Customer retention workbench", layout="wide")
 base_url = os.getenv("CHURN_API_URL", "http://127.0.0.1:8000").rstrip("/")
-directory = Path(os.getenv("CHURN_ARTIFACT_DIR", "artifacts/demo"))
+directory = Path(os.getenv("CHURN_ARTIFACT_DIR", "artifacts/project"))
+
+
+@st.cache_data
+def load_tables(path: str):
+    root = Path(path)
+    lookup = root / "lookup_features.csv"
+    features = read_table(lookup if lookup.exists() else root / "features.csv", FeatureRow)
+    profiles = read_table(root / "segment_profiles.csv", SegmentProfile)
+    return features, profiles
+
+
+def read_json(name):
+    try:
+        return json.loads((directory / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def read_csv(name):
+    try:
+        return pd.read_csv(directory / name)
+    except OSError:
+        return None
+
+
+@st.cache_data(ttl=60)
+def api_health(url):
+    try:
+        response = httpx.get(f"{url}/health", timeout=60)
+        response.raise_for_status()
+        return response.json()
+    except httpx.HTTPError as error:
+        return {"status": f"unreachable: {error}"}
+
+
 try:
-    frame = read_table(directory / "features.csv", FeatureRow)
-    profiles = read_table(directory / "segment_profiles.csv", SegmentProfile)
+    features, profiles = load_tables(str(directory))
 except (OSError, ValueError) as error:
-    st.error(f"Demo artifacts unavailable. Run `churn demo` first. {error}")
+    st.error(f"Artifacts unavailable in {directory}. Run `churn run` or `churn demo` first. {error}")
     st.stop()
 
-selected_id = st.selectbox("Customer", frame.customer_id.tolist())
-selected = frame.loc[frame.customer_id == selected_id]
-st.dataframe(selected, hide_index=True)
-if st.button("Look up risk and segment"):
-    try:
-        response = httpx.post(f"{base_url}/predict", timeout=10, json={
-            "contract_version": CONTRACT_VERSION, "customers": selected.to_dict("records"),
-        })
-        response.raise_for_status()
-        prediction = response.json()["predictions"][0]
-        st.metric("Demo risk score", f"{prediction['risk_score']:.3f}")
-        profile = profiles.loc[profiles.segment_id == prediction["segment_id"]].iloc[0]
-        st.write(profile.segment_name)
-        st.caption(profile.description)
-    except (httpx.HTTPError, KeyError, ValueError, IndexError) as error:
-        st.error(f"Lookup unavailable. Check API health and matching artifact versions. {error}")
-st.subheader("Segment profiles")
-st.dataframe(profiles, hide_index=True)
-st.subheader("Monitoring report")
-try:
-    st.json(json.loads((directory / "monitoring.json").read_text()))
-except (OSError, ValueError):
-    st.info("Monitoring report pending. Run `churn monitor` after predictions are available.")
+health = api_health(base_url)
+mode = health.get("mode", "unknown")
+st.title("Customer retention workbench")
+st.caption("Churn risk from a static historical label and behaviour segments from a synthetic "
+           "six-month extension. Scores rank customers for review; they are not next-quarter "
+           "probabilities and do not measure treatment effects.")
+if mode == "demo":
+    st.warning("Demo mode: fictional data and fixture models.")
+with st.sidebar:
+    st.subheader("Service status")
+    st.write(f"API: `{health.get('status')}`")
+    if health.get("model_versions"):
+        st.write("Mode:", mode)
+        st.json(health["model_versions"])
+        st.write("Decision threshold:", health.get("threshold"))
+    st.caption(f"API URL: {base_url}")
+
+lookup_tab, portfolio_tab, model_tab, monitor_tab = st.tabs(
+    ["Customer lookup", "Segments & portfolio", "Model", "Monitoring"])
+
+with lookup_tab:
+    selected_id = st.selectbox("Customer ID", features.customer_id.tolist())
+    selected = features.loc[features.customer_id == selected_id]
+    left, right = st.columns(2)
+    record = selected.iloc[0]
+    left.markdown("**Profile (Kaggle base)**")
+    left.dataframe(record[["credit_score", "country", "gender", "age", "tenure", "balance",
+                           "products_number", "credit_card", "active_member",
+                           "estimated_salary"]].astype(str), width="stretch")
+    right.markdown("**Behaviour, last 6 months (synthetic)**")
+    right.dataframe(record[["transaction_count_6m", "transaction_amount_6m",
+                            "app_active_days_6m", "inflow_months", "failed_payments_6m",
+                            "service_cases_6m", "unresolved_cases_6m"]].astype(str),
+                    width="stretch")
+    if st.button("Score customer", type="primary"):
+        try:
+            payload = selected.astype(object).to_dict("records")
+            response = httpx.post(f"{base_url}/predict", timeout=60, json={
+                "contract_version": CONTRACT_VERSION, "customers": payload})
+            response.raise_for_status()
+            prediction = response.json()["predictions"][0]
+        except (httpx.HTTPError, KeyError, ValueError, IndexError) as error:
+            st.error(f"Scoring unavailable. Check API health and artifact versions. {error}")
+        else:
+            a, b, c = st.columns(3)
+            a.metric("Churn risk score", f"{prediction['risk_score']:.3f}")
+            b.metric("Review queue", "At risk" if prediction["at_risk"] else "Not flagged")
+            c.metric("Segment", prediction["segment_name"])
+            profile = profiles.set_index("segment_id").loc[prediction["segment_id"]]
+            st.info(profile.description)
+            if record.unresolved_cases_6m > 0:
+                st.warning("Open service issue: resolve it before any retention offer.")
+            elif prediction["at_risk"]:
+                st.success("Eligible for the segment's retention experiment "
+                           "(check consent and contact cap first).")
+
+with portfolio_tab:
+    st.subheader("Segment profiles")
+    st.dataframe(profiles, hide_index=True, width="stretch")
+    summary = read_csv("segment_summary.csv")
+    if summary is not None:
+        st.subheader("Static churn by segment (training customers)")
+        st.caption("Descriptive cross-tab joined after clustering; denominators shown.")
+        st.dataframe(summary[["segment_id", "customers", "churned", "churn_rate"]],
+                     hide_index=True, width="stretch")
+        st.bar_chart(summary.set_index("segment_id").churn_rate)
+    predictions = read_csv("predictions.csv")
+    if predictions is not None:
+        st.subheader("Risk score distribution (all customers)")
+        bins = pd.cut(predictions.risk_score, [0, .2, .4, .6, .8, 1.0], include_lowest=True)
+        st.bar_chart(bins.value_counts().sort_index().rename(index=str))
+
+with model_tab:
+    metrics = read_json("classifier_metrics.json")
+    if metrics:
+        st.write("Model version:", metrics["model_version"])
+        m = metrics["metrics"]
+        cols = st.columns(5)
+        for col, key in zip(cols, ["roc_auc", "pr_auc", "precision", "recall", "f1"]):
+            col.metric(key.upper().replace("_", "-"), f"{m[key]:.3f}")
+        st.write("Confusion matrix (validation, threshold "
+                 f"{m['threshold']:.2f})")
+        st.dataframe(pd.DataFrame([[m["tn"], m["fp"]], [m["fn"], m["tp"]]],
+                                  index=["actual 0", "actual 1"],
+                                  columns=["predicted 0", "predicted 1"]))
+        st.caption(metrics["note"])
+    else:
+        st.info("Classifier metrics not found.")
+
+with monitor_tab:
+    history = read_json("monitoring/monitoring_history.json")
+    if not history:
+        st.info("No monitoring run yet. Run `churn monitor`.")
+    else:
+        rows = []
+        for batch in history["batches"]:
+            perf = (batch.get("performance") or {}).get("metrics") or {}
+            rows.append({
+                "batch": batch["batch_id"], "status": batch["status"], "rows": batch.get("rows"),
+                "drifted features": len(batch.get("drift", {}).get("drifted_features", [])),
+                "ROC-AUC": perf.get("roc_auc"), "recall": perf.get("recall"),
+                "alerts": ", ".join(batch.get("alerts", [])), "action": batch.get("action"),
+            })
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.caption("Batch labels are simulated arrivals of static source labels, used to "
+                   "demonstrate the performance path; they are not live outcomes.")
+        st.write("Retraining policy", history["policy"])
+        scored = [b for b in history["batches"] if b["status"] == "scored"]
+        if scored:
+            name = st.selectbox("Batch PSI detail", [b["batch_id"] for b in scored])
+            batch = next(b for b in scored if b["batch_id"] == name)
+            psi = pd.Series(batch["drift"]["psi"], name="PSI").sort_values(ascending=False)
+            st.bar_chart(psi)
+            report = directory / "monitoring" / batch.get("evidently_report", "missing")
+            if report.exists():
+                st.download_button("Download Evidently drift report (HTML)",
+                                   report.read_bytes(), file_name=report.name, mime="text/html")

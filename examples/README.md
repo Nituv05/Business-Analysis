@@ -1,11 +1,10 @@
-# Contract v1 miniature fixtures
+# Contract v2 miniature fixtures
 
-Three fictional customer profiles and January–March histories from seed 42.
-`features.csv` uses as-of 2026-04-01 and a three-month window.
-Risk and segment outputs match the HTTP request/response examples.
-Segment profile counts describe only these three customers.
+Three fictional customers from the demo pipeline (`configs/demo.json`, seed 42):
+Kaggle-shaped profile attributes plus the synthetic six-month behaviour snapshot.
+Risk and segment outputs come from the demo fixture models and match the HTTP
+request/response examples. Segment profile counts describe the demo training split.
 
 Use these fixtures to build your module without depending on another owner.
-Generated full-run artifacts belong in ignored `artifacts/`, not here.
-JSON Schema examples are generated from the Pydantic request/response models.
-Update examples and tests together when changing contracts.
+Regenerate with `python scripts/make_examples.py` whenever the contract changes,
+and update tests in the same PR. Full-run artifacts belong in ignored `artifacts/`.

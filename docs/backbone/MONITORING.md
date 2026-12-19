@@ -1,20 +1,51 @@
-# Monitoring and deployment handoff
+# Monitoring
 
-## Demo behavior
+Deliverables: `notebooks/monitoring_report.ipynb` (executed) and the Evidently HTML reports in `deploy/artifacts/monitoring/`. The dashboard's Monitoring tab shows the same history.
 
-`churn monitor` compares features.csv to reference_features.csv, writes monitoring.json, and reports waiting_for_labels. `churn features` refreshes the demo reference; this is only for a repeatable fixture. PSI uses reference quantile bins, infinite tails, 1e-6 smoothing and special bins for constant columns. An individual feature PSI >=0.2 triggers investigation. This threshold is a demo default requiring review with meaningful sample sizes; small batches can be noisy.
+## How it works
 
-No automatic retraining occurs. Drift does not establish performance deterioration. Customer IDs and labels are excluded from drift features.
+1. **Frozen reference.** Training the classifier (`churn classifier`) writes `reference_features.csv`, which holds the training customers' features, together with `reference_manifest.json` (model version and SHA-256). Monitoring refuses a reference that changed or belongs to another model version. Batches never overwrite it.
+2. **Incoming batches** live in `<artifacts>/batches/<batch_id>/features.csv`. Labels arrive later as a separate `labels.csv`. `churn monitor` writes three simulated batches from held-out test customers:
+   - `batch_01_stable`: unchanged customers.
+   - `batch_02_shifted`: a disengagement scenario. Age +8, app activity −45%, two fewer inflow months, 40% of active members become inactive.
+   - `batch_03_invalid`: out-of-range age, an unknown country and a missing column.
+3. **Per batch:** validate the contract, score, record the score mean, flagged share and segment mix, compute PSI for every feature (reference deciles for numeric columns, level frequencies for categorical ones), and evaluate ROC-AUC, PR-AUC, precision, recall and F1 when labels exist. An Evidently `DataDriftPreset` HTML report is written for each scored batch.
+4. **History** goes to `monitoring/monitoring_history.json`. Each entry lists alerts and the recommended action.
 
-## Real implementation checklist for MLOps
+The batch labels are the static source labels of the same customers. They simulate delayed outcomes to exercise the performance path; they are not live performance.
 
-1. Save an immutable reference distribution/version from the actual training set. Separate its location from incoming batches. Do not overwrite it during routine inference.
-2. Log model and contract versions, observation time, batch ID, prediction timestamp, batch size, missing/invalid input counts and prediction/segment summaries. Public deployments must use fictional data only unless explicitly authorized.
-3. Store actual outcomes with their prediction/observation linkage and horizon. Join after labels mature. Current v1 performance helper accepts one completely labeled customer snapshot, aligns by ID and rejects partial/mismatched labels. Multiple dates require a versioned customer-date contract first.
-4. Calculate precision, recall and F1 with a documented threshold; add ROC-AUC, PR-AUC and capacity metrics for real model evaluation. Define monitoring intervals and minimum sample counts before operational use.
-5. Investigate any PSI alert, schema failure or performance decline. Retraining proposal: two consecutive sufficiently sized labeled batches below the agreed baseline recall/F1 guardrails, or sustained confirmed drift with performance impact. Numeric performance guardrails must be agreed from baseline evidence, not invented now.
-6. Retrain offline, compare against champion on held-out data and approve rollout. Version artifacts atomically; keep the previous artifact set for rollback. Reload API only with a compatible complete set.
+## Retraining policy
 
-## Deployment task for a later phase
+Values come from `configs/project.json` → `monitoring`. Baselines are the classifier's validation metrics in its manifest.
 
-Package `uvicorn churn_capstone.api:app --host 0.0.0.0 --port <provider-port>` with the validated artifact set, and run Streamlit as a separately configured service. Set CHURN_API_URL to the reachable API URL and CHURN_ARTIFACT_DIR consistently. Verify health/startup, browser lookup, missing-artifact failure and monitoring visibility. Choose free hosting after checking its current constraints; no cloud service or live link is provisioned by this scaffold.
+| Alert | Rule | Action |
+| --- | --- | --- |
+| schema_or_value_violation | batch fails FeatureRow validation | reject, fix the feed, do not score |
+| feature_drift | any feature PSI ≥ 0.20 | investigate the drifted features; keep serving |
+| broad_drift | ≥ 25% of features drifted | investigate now; retraining review if labelled performance confirms impact |
+| sustained_drift | drift in two consecutive batches | schedule a retraining review |
+| recall_below_guardrail | labelled batch ≥ 200 rows and recall < validation recall − 0.10 | retraining review |
+| roc_auc_below_guardrail | labelled batch ≥ 200 rows and ROC-AUC < validation ROC-AUC − 0.05 | retraining review |
+
+A retraining review means: retrain offline on refreshed data, compare with the current champion on held-out data, have the leader approve, and then:
+
+1. Rebuild `deploy/artifacts` with `scripts/build_deploy_bundle.py`.
+2. Commit it as one change.
+3. Keep the previous commit for rollback.
+
+Nothing retrains automatically. Drift alone does not prove performance loss.
+
+## Current results (real run, 2026-12-18)
+
+| Batch | Drifted features | ROC-AUC | Recall | Action |
+| --- | --- | --- | --- | --- |
+| validation baseline | — | 0.767 | 0.656 | — |
+| stable | 0 | 0.787 | 0.697 | none |
+| shifted | 5 of 25 (age, app days, app sessions, inflow amount, inflow months) | 0.767 | 0.864 | investigate; precision fell to 0.289 as 60% were flagged |
+| invalid | — | — | — | rejected: missing `tenure`, invalid values |
+
+## Limits before real use
+
+- The batches are simulated and the labels are static, so the label horizon is undefined.
+- Minimum sample sizes and the tolerances above are planning values. Agree them from real volumes and outcome delays.
+- Public deployments serve only the public Kaggle test customers plus synthetic behaviour, and never private customer data.

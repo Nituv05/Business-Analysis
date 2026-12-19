@@ -1,4 +1,4 @@
-customer_id,age,balance,transaction_count,transaction_amount,login_count,complaint_count,mobile_share
-DEMO-0000,23,64386.51,75,5001.56,107,4,0.7333333333333333
-DEMO-0001,62,82276.16,37,2051.64,115,3,0.7027027027027027
-DEMO-0002,55,44341.42,97,6597.89,36,3,0.7319587628865979
+customer_id,transaction_count_6m,transaction_amount_6m,digital_transaction_share,cash_withdrawal_share,app_active_days_6m,app_sessions_6m,failed_payments_6m,inflow_6m,inflow_months,outflow_6m,service_cases_6m,unresolved_cases_6m,inflow_trend_ratio,unresolved_case_share,credit_score,country,gender,age,tenure,balance,products_number,credit_card,active_member,estimated_salary
+DEMO00000,36,1381.8,0.8611111111111112,0.1388888888888889,57,72,1,51347.0,6,1381.81,0,0,-0.0693019625114477,0.0,786,France,Female,42,0,0.0,2,0,1,104490.2
+DEMO00001,41,1515.34,0.8780487804878049,0.1219512195121951,83,93,0,11221.47,5,1515.32,0,0,0.4488075138032128,0.0,473,Spain,Male,29,1,125531.0,1,0,1,26680.74
+DEMO00002,40,1149.83,0.95,0.05,69,83,0,45779.11,3,1149.84,0,0,-0.91606813736918,0.0,659,France,Male,47,8,0.0,1,1,1,173972.35

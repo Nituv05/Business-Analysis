@@ -1,0 +1,34 @@
+{
+  "customers": 10000,
+  "kpis": {
+    "churn_rate": {
+      "value": 0.2037,
+      "numerator": 2037,
+      "denominator": 10000,
+      "definition": "customers with static source churn=1 / all customers; no time window"
+    },
+    "clv": {
+      "value": null,
+      "status": "unavailable: no margin or lifetime data"
+    },
+    "retention_cost": {
+      "value": null,
+      "status": "unavailable: no campaign cost data"
+    }
+  },
+  "churn_rate_by_country": {
+    "France": 0.1615,
+    "Germany": 0.3244,
+    "Spain": 0.1667
+  },
+  "churn_rate_by_products": {
+    "1": 0.2771,
+    "2": 0.0758,
+    "3": 0.8271,
+    "4": 1.0
+  },
+  "churn_rate_by_active_member": {
+    "0": 0.2685,
+    "1": 0.1427
+  }
+}

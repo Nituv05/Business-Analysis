@@ -1,0 +1,3 @@
+segment_id,segment_name,description,customer_count
+segment_high_digital,Established digital routine,"Uses the app regularly, receives inflows in more months and completes more payments. Test contextual help (Digital Concierge) versus an opt-in value review.",3136
+segment_lower_digital,Thin digital relationship,"Opens the app less, mainly checks balances, has fewer inflow months and more failed-payment and unresolved-service signals. Service recovery comes before offers.",2864

@@ -1,0 +1,32 @@
+{
+  "contract_version": "2.0",
+  "kind": "segmenter",
+  "model_version": "segmenter-real-90f6625c31bd-kmeans-k2-v3",
+  "mode": "real",
+  "estimator": "KMeans",
+  "feature_columns": [
+    "transaction_count_6m",
+    "transaction_amount_6m",
+    "app_active_days_6m",
+    "failed_payments_6m",
+    "inflow_6m",
+    "inflow_months",
+    "cash_withdrawal_share",
+    "inflow_trend_ratio",
+    "unresolved_case_share"
+  ],
+  "artifact": "segmenter.joblib",
+  "sha256": "bb31e38f999fcd2cbbcb9ede19071cd35b9624aeef92e8807d4c269fa1800590",
+  "sklearn_version": "1.10.0",
+  "data_version": "v1-90f6625c31bd-c12d118a",
+  "trained_at": "2026-12-18T03:48:04+00:00",
+  "threshold": null,
+  "segment_map": {
+    "0": "segment_lower_digital",
+    "1": "segment_high_digital"
+  },
+  "metrics": {
+    "silhouette": 0.40045486119242435,
+    "train_rows": 6000
+  }
+}

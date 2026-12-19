@@ -1,0 +1,90 @@
+% Owner: Leader/MLOps. Numbers come from deploy/artifacts (real run, 2026-12-18).
+\section{Retention decision product, deployment, and MLOps}
+
+\subsection{What was built}
+
+The prototype is a staff-facing retention workbench backed by a validated API. It is not a public customer-scoring tool. One pipeline (\texttt{churn run}) performs the following steps:
+
+\begin{enumerate}
+\item Clean the Kaggle extract. Labels are kept in a separate table.
+\item Generate the label-free six-month behaviour extension.
+\item Build one feature table: 10 profile and 15 behaviour columns.
+\item Freeze a stratified 60/20/20 customer split.
+\item Train two scikit-learn pipelines on the training split only. Each carries its own preprocessing.
+\item Save the models as versioned bundles.
+\end{enumerate}
+
+Each bundle is a joblib artifact with a JSON manifest. The manifest records:
+
+\begin{itemize}
+\item contract version, model version and mode (demo or real);
+\item feature columns;
+\item SHA-256 checksum;
+\item scikit-learn version;
+\item data version;
+\item decision threshold (classifier) and cluster-to-segment map (segmenter);
+\item validation metrics.
+\end{itemize}
+
+The loader refuses a changed artifact, a different scikit-learn minor version, a contract mismatch, or a segment without a profile. A model that cannot be verified is therefore never served.
+
+\begin{table}[H]
+\centering
+\caption{Serving components and their contract.}
+\label{tab:serving}
+\small
+\begin{tabularx}{\textwidth}{P{0.22\textwidth}Y}
+\toprule
+\textbf{Component} & \textbf{Behaviour}\\
+\midrule
+FastAPI \texttt{/health} & Mode, contract version, both model versions and the decision threshold.\\
+FastAPI \texttt{/predict} & 1--1{,}000 customers in contract v2. Returns risk score, at-risk flag, segment ID and persona name. Invalid input returns HTTP 422; broken model output returns HTTP 500; missing artifacts stop start-up.\\
+Streamlit workbench & Four tabs: customer lookup (scored through the API, with a service-first warning when a case is unresolved); segments and portfolio; model metrics; monitoring history with PSI and the Evidently reports.\\
+Hosting & One Docker image, pinned dependencies, two Render free web services (API and dashboard). The image serves a committed artifact set: the 2{,}000 held-out test customers, no raw data.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The current classifier is the integration baseline: class-weighted Logistic Regression. On the validation split it reaches ROC-AUC 0.767, PR-AUC 0.488, precision 0.405 and recall 0.656 at a validation-chosen threshold of 0.51. The model comparison in the churn-prediction section decides whether a stronger model replaces it. Any replacement uses the same bundle path, so the API, dashboard and monitoring need no change.
+
+\subsection{Monitoring and retraining policy}
+
+The monitoring reference is the classifier's training features (6{,}000 customers). It is frozen with a checksum tied to the model version, and incoming batches cannot overwrite it. Each batch goes through four steps:
+
+\begin{enumerate}
+\item Validate against the contract.
+\item Score it.
+\item Compare it with the reference using the Population Stability Index (PSI) per feature: reference deciles for numeric features, level shares for categorical ones.
+\item Evaluate it once labels arrive.
+\end{enumerate}
+
+Evidently data-drift reports are produced for every scored batch. Three simulated batches built from held-out customers exercise the paths. The batch labels are the static source labels of the same customers: they demonstrate the delayed-label path and are not live outcomes \scenario.
+
+\begin{table}[H]
+\centering
+\caption{Monitoring results on simulated incoming batches [\synthetic{} scenario + \observed{} static labels].}
+\label{tab:monitoring}
+\small
+\begin{tabularx}{\textwidth}{P{0.18\textwidth}P{0.24\textwidth}P{0.10\textwidth}P{0.09\textwidth}Y}
+\toprule
+\textbf{Batch} & \textbf{Drifted features (PSI $\geq$ 0.2)} & \textbf{ROC-AUC} & \textbf{Recall} & \textbf{Action}\\
+\midrule
+Validation baseline & -- & 0.767 & 0.656 & --\\
+Stable, 1{,}000 & none & 0.787 & 0.697 & None.\\
+Shifted, 1{,}000 & 5 of 25: age, app-active days, sessions, inflow amount, inflow months & 0.767 & 0.864 & Investigate; keep serving. 60\% flagged instead of 35\%; precision falls to 0.289.\\
+Invalid, 20 & -- & -- & -- & Rejected before scoring (missing \texttt{tenure}, out-of-range values).\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The shifted batch shows why drift is a prompt for investigation rather than for retraining. Ranking quality holds, but the higher scores would roughly double the review queue at lower precision. This is a capacity issue for the retention team that calls for threshold recalibration, not a new model.
+
+The policy is written in configuration and applied automatically to every batch:
+
+\begin{itemize}
+\item any feature with PSI $\geq$ 0.2 raises an investigation alert;
+\item 25\% or more of features drifting, or drift in two consecutive batches, schedules a retraining review;
+\item on a labelled batch of at least 200 customers, recall more than 0.10 below the validation recall, or ROC-AUC more than 0.05 below it, triggers a retraining review.
+\end{itemize}
+
+A retraining review means: retrain offline, compare with the current model on held-out data, have the release approved, and publish a new versioned artifact set while keeping the previous one for rollback. Nothing retrains automatically. The tolerances and minimum sample size are planning values. They must be re-agreed from real volumes, label delays and a defined churn horizon before operational use.

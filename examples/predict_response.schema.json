@@ -15,15 +15,25 @@
           "title": "Risk Score",
           "type": "number"
         },
+        "at_risk": {
+          "title": "At Risk",
+          "type": "boolean"
+        },
         "segment_id": {
           "title": "Segment Id",
+          "type": "string"
+        },
+        "segment_name": {
+          "title": "Segment Name",
           "type": "string"
         }
       },
       "required": [
         "customer_id",
         "risk_score",
-        "segment_id"
+        "at_risk",
+        "segment_id",
+        "segment_name"
       ],
       "title": "Prediction",
       "type": "object"
@@ -32,7 +42,10 @@
   "additionalProperties": false,
   "properties": {
     "mode": {
-      "const": "demo",
+      "enum": [
+        "demo",
+        "real"
+      ],
       "title": "Mode",
       "type": "string"
     },
@@ -47,6 +60,10 @@
       "title": "Model Versions",
       "type": "object"
     },
+    "threshold": {
+      "title": "Threshold",
+      "type": "number"
+    },
     "predictions": {
       "items": {
         "$ref": "#/$defs/Prediction"
@@ -59,6 +76,7 @@
     "mode",
     "contract_version",
     "model_versions",
+    "threshold",
     "predictions"
   ],
   "title": "PredictResponse",
