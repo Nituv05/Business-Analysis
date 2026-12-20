@@ -35,13 +35,13 @@ A retraining review means: retrain offline on refreshed data, compare with the c
 
 Nothing retrains automatically. Drift alone does not prove performance loss.
 
-## Current results (real run, 2026-12-18)
+## Current results (real run, 2026-12-20, gradient boosting model)
 
 | Batch | Drifted features | ROC-AUC | Recall | Action |
 | --- | --- | --- | --- | --- |
-| validation baseline | — | 0.767 | 0.656 | — |
-| stable | 0 | 0.787 | 0.697 | none |
-| shifted | 5 of 25 (age, app days, app sessions, inflow amount, inflow months) | 0.767 | 0.864 | investigate; precision fell to 0.289 as 60% were flagged |
+| validation baseline | — | 0.851 | 0.651 | — |
+| stable | 0 | 0.880 | 0.712 | none |
+| shifted | 5 of 24 (age, app days, app sessions, inflow amount, inflow months) | 0.818 | 0.774 | investigate; precision fell to 0.356 as 43% were flagged instead of 25% |
 | invalid | — | — | — | rejected: missing `tenure`, invalid values |
 
 ## Limits before real use

@@ -8,7 +8,7 @@ The prototype is a staff-facing retention workbench backed by a validated API. I
 \begin{enumerate}
 \item Clean the Kaggle extract. Labels are kept in a separate table.
 \item Generate the label-free six-month behaviour extension.
-\item Build one feature table: 10 profile and 15 behaviour columns.
+\item Build one feature table: 10 profile and 14 behaviour columns.
 \item Freeze a stratified 60/20/20 customer split.
 \item Train two scikit-learn pipelines on the training split only. Each carries its own preprocessing.
 \item Save the models as versioned bundles.
@@ -45,7 +45,7 @@ Hosting & One Docker image, pinned dependencies, two Render free web services (A
 \end{tabularx}
 \end{table}
 
-The current classifier is the integration baseline: class-weighted Logistic Regression. On the validation split it reaches ROC-AUC 0.767, PR-AUC 0.488, precision 0.405 and recall 0.656 at a validation-chosen threshold of 0.51. The model comparison in the churn-prediction section decides whether a stronger model replaces it. Any replacement uses the same bundle path, so the API, dashboard and monitoring need no change.
+The served classifier is the model selected in Section~\ref{sec:churn-prediction}: gradient boosting on the 10 profile columns. On the validation split it reaches ROC-AUC 0.851 and PR-AUC 0.679, with precision 0.574 and recall 0.651 at a validation-chosen threshold of 0.27. It replaced the Logistic Regression integration baseline through the same bundle path, so the API, dashboard and monitoring did not change.
 
 \subsection{Monitoring and retraining policy}
 
@@ -69,15 +69,15 @@ Evidently data-drift reports are produced for every scored batch. Three simulate
 \toprule
 \textbf{Batch} & \textbf{Drifted features (PSI $\geq$ 0.2)} & \textbf{ROC-AUC} & \textbf{Recall} & \textbf{Action}\\
 \midrule
-Validation baseline & -- & 0.767 & 0.656 & --\\
-Stable, 1{,}000 & none & 0.787 & 0.697 & None.\\
-Shifted, 1{,}000 & 5 of 25: age, app-active days, sessions, inflow amount, inflow months & 0.767 & 0.864 & Investigate; keep serving. 60\% flagged instead of 35\%; precision falls to 0.289.\\
+Validation baseline & -- & 0.851 & 0.651 & --\\
+Stable, 1{,}000 & none & 0.880 & 0.712 & None.\\
+Shifted, 1{,}000 & 5 of 24: age, app-active days, sessions, inflow amount, inflow months & 0.818 & 0.774 & Investigate; keep serving. 43\% flagged instead of 25\%; precision falls to 0.356.\\
 Invalid, 20 & -- & -- & -- & Rejected before scoring (missing \texttt{tenure}, out-of-range values).\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The shifted batch shows why drift is a prompt for investigation rather than for retraining. Ranking quality holds, but the higher scores would roughly double the review queue at lower precision. This is a capacity issue for the retention team that calls for threshold recalibration, not a new model.
+The shifted batch shows why drift is a prompt for investigation rather than for retraining. Ranking quality stays within the 0.05 ROC-AUC tolerance, but the higher scores would enlarge the review queue by about 70\% at lower precision. This is a capacity issue for the retention team that calls for threshold recalibration, not a new model.
 
 The policy is written in configuration and applied automatically to every batch:
 

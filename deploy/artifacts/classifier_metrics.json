@@ -1,19 +1,19 @@
 {
   "split": "validation",
-  "model_version": "classifier-real-90f6625c31bd-lr-baseline-v1",
+  "model_version": "classifier-real-90f6625c31bd-hgb-profile-v1",
   "metrics": {
     "rows": 2000,
     "positives": 407,
-    "threshold": 0.51,
-    "roc_auc": 0.7670906653957501,
-    "pr_auc": 0.4877515610769653,
-    "precision": 0.40515933232169954,
-    "recall": 0.6560196560196561,
-    "f1": 0.50093808630394,
-    "tp": 267,
-    "fp": 392,
-    "fn": 140,
-    "tn": 1201
+    "threshold": 0.27,
+    "roc_auc": 0.8514662582459193,
+    "pr_auc": 0.6786950645902715,
+    "precision": 0.5735930735930735,
+    "recall": 0.6511056511056511,
+    "f1": 0.6098964326812428,
+    "tp": 265,
+    "fp": 197,
+    "fn": 142,
+    "tn": 1396
   },
   "note": "Validation only. The test split is reserved for the final locked evaluation."
 }
