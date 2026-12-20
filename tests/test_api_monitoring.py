@@ -20,6 +20,11 @@ def _payload(features, n=2):
             "customers": json.loads(features.head(n).to_json(orient="records"))}
 
 
+def test_root_lists_endpoints(client):
+    body = client.get("/").json()
+    assert body["endpoints"]["health"] == "/health"
+
+
 def test_health_shows_mode_versions_threshold(client):
     body = client.get("/health").json()
     assert body["status"] == "ready" and body["mode"] == "demo"

@@ -53,6 +53,12 @@ def create_app(artifact_dir=None):
     app = FastAPI(title="Digital bank churn and segmentation API", version="2.0.0",
                   lifespan=lifespan)
 
+    @app.get("/")
+    def index():
+        # Landing page for people who open the bare URL; the dashboard is the human UI.
+        return {"service": "Digital bank churn and segmentation API",
+                "endpoints": {"health": "/health", "predict": "POST /predict", "docs": "/docs"}}
+
     @app.get("/health")
     def health(request: Request):
         runtime = request.app.state.runtime
