@@ -507,9 +507,11 @@ The resulting tables model a minimal customer-event architecture: customer-month
 
 The extension supports method development and interface testing, not discovery of actual customer motives. Its correlations are construction assumptions. Changing the seed changes simulated customers; it does not constitute external validation. Every display below marks whether its numbers originate in the static base, the simulation, a future model estimate, or a scenario.
 
+\input{eda_section}
+
 \subsection{Analytical design}
 
-The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, a later classification pipeline must use train-only transformations, untouched test data, calibration, subgroup diagnostics, and capacity-based threshold selection. Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
+The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, the classification pipeline uses train-only transformations, an untouched test split, calibration, subgroup diagnostics, and capacity-based operating points (Section~\ref{sec:churn-prediction}). Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
 
 This sequence controls several common errors: target leakage into clustering, learning transformations from the holdout, confusing synthetic behaviour with observation, calling balance a value metric, and converting association into causal explanation. It also creates a practical audit trail: every table declares grain; each derived file has a version and source tag; and user-facing recommendations can cite the artifact that produced them.
 
