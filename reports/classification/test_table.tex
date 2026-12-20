@@ -1,0 +1,14 @@
+\begin{tabular}{lll}
+\toprule
+Test split (2,000 customers, 407 churners) & Gradient boosting & Logistic Regression \\
+\midrule
+ROC-AUC & 0.867 & 0.778 \\
+PR-AUC & 0.698 & 0.512 \\
+Brier score (lower is better) & 0.102 & 0.131 \\
+Mean score vs. churn rate & 0.205 vs 0.203 & 0.205 vs 0.203 \\
+Threshold (chosen on validation) & 0.27 & 0.26 \\
+Precision / recall at threshold & 57.0\% / 67.1\% & 45.6\% / 60.4\% \\
+Contact top 10\%: precision, capture, lift & 82.0\%, 40.3\%, 4.03$\times$ & 62.0\%, 30.5\%, 3.05$\times$ \\
+Contact top 20\%: precision, capture, lift & 63.7\%, 62.7\%, 3.13$\times$ & 50.5\%, 49.6\%, 2.48$\times$ \\
+\bottomrule
+\end{tabular}

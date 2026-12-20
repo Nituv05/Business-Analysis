@@ -16,10 +16,10 @@
     "unresolved_case_share"
   ],
   "artifact": "segmenter.joblib",
-  "sha256": "bb31e38f999fcd2cbbcb9ede19071cd35b9624aeef92e8807d4c269fa1800590",
+  "sha256": "1457b5451b712654b078ec93c45cee9c7d5b1789adb2ba0e07288bdb828a3e50",
   "sklearn_version": "1.10.0",
   "data_version": "v1-90f6625c31bd-c12d118a",
-  "trained_at": "2026-12-18T03:48:04+00:00",
+  "trained_at": "2026-12-20T16:40:48+00:00",
   "threshold": null,
   "segment_map": {
     "0": "segment_lower_digital",

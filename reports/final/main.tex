@@ -405,6 +405,7 @@ Churn analytics gives a bank a disciplined way to concentrate attention. Transac
 The central question is therefore not simply \emph{who is likely to churn?} It is \emph{which customers should the bank contact, why, through which channel, at what cost, and how will the bank know whether the action worked?} Answering it requires the integration of churn prediction, behavioural segmentation, customer eligibility, operational capacity, and experimental measurement. The objective of this report is to frame customer retention as a governed decision system: one that directs attention toward the right relationship, proposes a specific next step, and measures whether that step improves customer outcomes and bank performance.
 
 \section{Problem Statement}
+\label{sec:problem}
 
 Bank X is the pseudonymous digital retail bank used for this case. Its customer portfolio comprises 10,000 unique records with credit score, country, gender, age, tenure, balance, product count, card ownership, active-member status, estimated salary, and a relationship-exit label \citep{topreKaggle}. The bank operates across France, Germany, and Spain: France represents 5,014 customers (50.14\%), Germany 2,509 (25.09\%), and Spain 2,477 (24.77\%). The portfolio is primarily a one- or two-product base, with 5,084 customers holding one product and 4,590 holding two. At the same time, 4,849 customers are recorded as inactive members. These are the operating conditions under which Bank X must protect and deepen customer relationships.
 
@@ -413,6 +414,8 @@ The immediate business problem is the size and concentration of customer exit. B
 This pattern creates a management problem. A single retention message cannot address a customer whose relationship has weakened, a customer facing an unresolved service issue, and a customer who needs clearer product value. Nor can CRM allocate capacity solely on the basis of a portfolio average. Bank X needs a common decision process that determines which customers merit attention, what type of intervention fits the relationship, which channel and team should deliver it, and how much the bank should be willing to spend. That process must also prevent unsuitable contact, including promotional outreach to customers who require service recovery or who should be suppressed from contact.
 
 The business requirement is therefore a customer-intelligence and retention-decision system for Bank X. It must translate the portfolio into actionable customer groups, rank eligible customers by retention priority, and connect each priority to a specific intervention, owner, channel, and cost boundary. Executives need a clear view of where churn is concentrated and where investment should be directed. CRM needs a governed contact queue. Product and Operations need evidence on the journeys most likely to require improvement. Finance needs a transparent basis for evaluating the cost of intervention against the value of retaining a customer. The case asks Bank X to decide where to intervene first, how to intervene, and how to demonstrate that the chosen action improves retention.
+
+\input{approach_section}
 
 \section{Background}
 
@@ -441,6 +444,7 @@ Churn prediction and retention management answer different questions. A propensi
 The quality of that decision depends on measurement. A high propensity score identifies a relationship that deserves attention; it does not determine whether a specific intervention will change the outcome. Banks therefore need an eligible customer population, a defined treatment, an appropriate comparison group, and recorded outcomes such as retention, customer activity, complaint, opt-out, and cost. This turns churn management into a business discipline: identify the relationship at risk, choose an action that addresses the relevant customer need, and measure the commercial and customer impact of that action.
 
 \section{Data}
+\label{sec:data}
 
 \subsection{Data overview}
 
@@ -521,13 +525,16 @@ The cleaning step is blind: it never reads the injection log. It knows only the 
 
 Structural, format and sign errors are recovered exactly. Imputed values (missing amounts, inflows and sessions, and invalid app days) are approximations: they use the customer's own median or the median ticket of the transaction type, and they are the only source of differences between the cleaned and the uncorrupted feature snapshot. The exercise demonstrates cleaning design and auditability. It does not measure the quality of any real data source, and the segmentation and classification results in this report use the uncorrupted tables. The field-level dictionary of the five behaviour tables and the full rule list are in \texttt{docs/data\_dictionary\_v3.md}.
 
+\input{eda_section}
+
 \subsection{Analytical design}
 
-The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, a later classification pipeline must use train-only transformations, untouched test data, calibration, subgroup diagnostics, and capacity-based threshold selection. Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
+The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, the classification pipeline uses train-only transformations, an untouched test split, calibration, subgroup diagnostics, and capacity-based operating points (Section~\ref{sec:churn-prediction}). Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
 
 This sequence controls several common errors: target leakage into clustering, learning transformations from the holdout, confusing synthetic behaviour with observation, calling balance a value metric, and converting association into causal explanation. It also creates a practical audit trail: every table declares grain; each derived file has a version and source tag; and user-facing recommendations can cite the artifact that produced them.
 
 \section{Customer analysis and behavioural segmentation}
+\label{sec:segmentation}
 
 \subsection{Analytical question and evidence status}
 
@@ -535,7 +542,7 @@ The completed customer-analysis module asks a narrow, decision-relevant question
 
 Nine behaviour-only features enter the baseline: six-month transaction count and amount, app-active days, failed payments, simulated inbound flow and number of inflow months, cash-withdrawal share, an inflow trend ratio, and unresolved-case share. Positive skewed counts and amounts are transformed with \texttt{log1p}; the feature matrix is standardized before K-Means. The churn label is absent from the generator, feature construction, and cluster fitting. Segment IDs are then made interpretable by labelling the group with higher mean app-active days as \texttt{segment\_high\_digital}; this is a neutral behavioural description, not a value judgement.
 
-The V3 baseline produces a silhouette value of 0.373. Across five full generator-plus-clustering runs with seeds 11, 23, 37, 53, and 71, the high-digital segment share lies between 52.46\% and 52.70\%; adjusted Rand index relative to seed 11 ranges from 0.875 to 0.885 for the other four runs. These diagnostics show that this particular simulated construction gives a repeatable two-group split. They do not prove that two true customer personas exist at a real bank. The current V3 artifact also lacks a documented comparison across adjacent $k$ values and alternative clustering algorithms; therefore $k=2$ is a transparent operational baseline, not a final scientific optimum. That gap must be closed before a production-like segmentation gate can pass.
+The V3 baseline produces a silhouette value of 0.384. Across five full generator-plus-clustering runs with seeds 11, 23, 37, 53, and 71, the high-digital segment share lies between 52.17\% and 52.43\%; adjusted Rand index relative to seed 11 ranges from 0.922 to 0.928 for the other four runs. These diagnostics show that this particular simulated construction gives a repeatable two-group split. They do not prove that two true customer personas exist at a real bank. The current V3 artifact also lacks a documented comparison across adjacent $k$ values and alternative clustering algorithms; therefore $k=2$ is a transparent operational baseline, not a final scientific optimum. That gap must be closed before a production-like segmentation gate can pass.
 
 \begin{figure}[H]
 \centering
@@ -546,9 +553,9 @@ The V3 baseline produces a silhouette value of 0.373. Across five full generator
 
 \subsection{Portfolio-level result: two different behavioural patterns}
 
-The two groups are operationally large and almost balanced. The high-digital-routine segment contains 5,285 customers (52.85\%); the lower-digital-relationship segment contains 4,715 (47.15\%). Table~\ref{tab:segment-profile} reports the cluster profiles. All rows except historical-label columns are derived from the synthetic extension. The strongest separation is app-active days: 67.17 versus 24.42 days over six simulated months (Cohen's $d=4.24$). The high-digital group also has more inflow months and more simulated transactions. The lower-digital group has more failed payments and a larger unresolved-case share.
+The two groups are operationally large and almost balanced. The high-digital-routine segment contains 5,244 customers (52.44\%); the lower-digital-relationship segment contains 4,756 (47.56\%). Table~\ref{tab:segment-profile} reports the cluster profiles. All rows except historical-label columns are derived from the synthetic extension. The strongest separation is app-active days: 67.49 versus 24.38 days over six simulated months (Cohen's $d=4.51$). The high-digital group also has more inflow months and more simulated transactions. The lower-digital group has more failed payments, a larger unresolved-case share, and a much higher cash-withdrawal share (43.2\% against 12.2\% of transactions; $d=-3.08$).
 
-Those differences support differentiated operational hypotheses. They do not establish customer satisfaction, financial distress, the reason for a failed payment, or the cause of churn. In particular, the cash-withdrawal-share result is an artefact of the present generator: it is identical at one-third in both groups while the reported standardized difference is distorted by negligible within-group variance. It should not be used in a segment narrative or treatment rule until the feature definition and diagnostic are corrected. Surfacing this anomaly is preferable to silently using an attractive but unstable feature.
+Those differences support differentiated operational hypotheses. They do not establish customer satisfaction, financial distress, the reason for a failed payment, or the cause of churn. An earlier run of the generator made the cash-withdrawal share constant at one-third because channel shares counted fact rows rather than transactions; that defect is fixed and covered by tests, and all V3 numbers in this report come from the corrected run.
 
 \begin{table}[H]
 \centering
@@ -559,20 +566,20 @@ Those differences support differentiated operational hypotheses. They do not est
 \toprule
 \textbf{Measure} & \textbf{High digital routine} & \textbf{Lower digital relationship} & \textbf{Evidence class}\\
 \midrule
-Customers, share & 5,285; 52.85\% & 4,715; 47.15\% & \synthetic{} assignment\\
-App-active days, 6m (mean) & 67.17 & 24.42 & \synthetic{}; $d=4.24$\\
-Inflow months, 6m (mean) & 4.83 & 1.35 & \synthetic{}; $d=2.93$\\
-Transaction count, 6m (mean) & 41.71 & 26.35 & \synthetic{}; $d=2.60$\\
-Transaction amount, 6m (mean) & 1,415.51 & 824.41 & \synthetic{}; source currency unspecified; $d=2.18$\\
-Failed payments, 6m (mean) & 0.25 & 0.64 & \synthetic{}; $d=-0.59$\\
-Unresolved-case share (mean) & 7.28\% & 20.91\% & \synthetic{}; $d=-0.44$\\
-Static historical churn label & 751/5,285 = 14.21\% & 1,286/4,715 = 27.27\% & \observed{} post-fit cross-tab\\
-95\% Wilson CI for label rate & 13.29\%--15.18\% & 26.02\%--28.56\% & \observed{} post-fit cross-tab\\
+Customers, share & 5,244; 52.44\% & 4,756; 47.56\% & \synthetic{} assignment\\
+App-active days, 6m (mean) & 67.49 & 24.38 & \synthetic{}; $d=4.51$\\
+Inflow months, 6m (mean) & 4.82 & 1.38 & \synthetic{}; $d=2.82$\\
+Transaction count, 6m (mean) & 41.68 & 26.43 & \synthetic{}; $d=2.55$\\
+Transaction amount, 6m (mean) & 1,406.78 & 826.54 & \synthetic{}; source currency unspecified; $d=2.19$\\
+Failed payments, 6m (mean) & 0.25 & 0.64 & \synthetic{}; $d=-0.58$\\
+Unresolved-case share (mean) & 4.86\% & 14.22\% & \synthetic{}; $d=-0.35$\\
+Static historical churn label & 753/5,244 = 14.36\% & 1,284/4,756 = 27.00\% & \observed{} post-fit cross-tab\\
+95\% Wilson CI for label rate & 13.44\%--15.33\% & 25.75\%--28.28\% & \observed{} post-fit cross-tab\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The observed-static cross-tab differs by 13.06 percentage points: the lower-digital group has a historical label rate about 1.92 times that of the high-digital group. This is a useful prioritisation signal for an exploratory pilot design, subject to the source limitations. It is not a forecast, an individual probability, or evidence that low app activity caused exit. The simulation itself is conditioned on static fields such as the recorded active-member flag, age, product count, and estimated salary; it therefore cannot be used to discover a causal engagement mechanism that has already been embedded in the generator.
+The observed-static cross-tab differs by 12.64 percentage points: the lower-digital group has a historical label rate about 1.88 times that of the high-digital group. This is a useful prioritisation signal for an exploratory pilot design, subject to the source limitations. It is not a forecast, an individual probability, or evidence that low app activity caused exit. The simulation itself is conditioned on static fields such as the recorded active-member flag, age, product count, and estimated salary; it therefore cannot be used to discover a causal engagement mechanism that has already been embedded in the generator. The overlap is large: about 98.8\% of customers fall in the segment that matches their recorded active-member flag (98.0\% of the high-digital group carry the flag, against 0.2\% of the lower-digital group), and the two segment label rates are close to the label rates by active-member flag alone (14.27\% and 26.85\%). The segmentation therefore adds a behavioural description of how the two groups use the bank, which is what the treatment design needs. It adds little new risk information, and Section~\ref{sec:churn-prediction} confirms that the synthetic behaviour columns do not improve churn ranking.
 
 \begin{figure}[H]
 \centering
@@ -587,11 +594,11 @@ To make the segment cards usable by CRM, Product, and Care, the project gives ea
 
 \subsubsection{Persona A --- Linh: regular digital self-service relationship}
 
-\textbf{Who Linh represents.} Linh represents 5,285 customers (52.85\% of the portfolio). In the static base, this group has mean age 39.6, mean credit score 653.2, 44.4\% recorded female, 97.0\% with the active-member flag, and a mean of 1.54 products. France is the recorded source category for 50.3\% of the group, Spain for 25.5\%, and Germany for 24.2\%. Median estimated salary is 100,240 and median balance is 95,984 in an unspecified source currency. These numbers describe the static extract only: they are not income, wealth, contribution, CLV, or evidence of a product need.
+\textbf{Who Linh represents.} Linh represents 5,244 customers (52.44\% of the portfolio). In the static base, this group has mean age 39.6, mean credit score 653.1, 44.3\% recorded female, 98.0\% with the active-member flag, and a mean of 1.54 products. France is the recorded source category for 50.4\% of the group, Spain for 25.5\%, and Germany for 24.1\%. Median estimated salary is 100,314 and median balance is 96,257 in an unspecified source currency. These numbers describe the static extract only: they are not income, wealth, contribution, CLV, or evidence of a product need.
 
-\textbf{What the simulated six months show.} Linh opens the app 67.17 days in six months, or about 11.2 days in a typical simulated month. Her group records 4.83 simulated inflow months and 41.71 transactions in six months. The main synthetic app activity is \texttt{transfers\_and\_bill\_pay} (26,472 customer-months); \texttt{balance\_and\_card\_controls} appears in another 4,308 customer-months. Failed payments average 0.25 per customer over six months and unresolved-case share is 7.28\%. This is a pattern of frequent digital self-service, not proof of satisfaction or loyalty.
+\textbf{What the simulated six months show.} Linh opens the app 67.49 days in six months, or about 11.2 days in a typical simulated month. Her group records 4.82 simulated inflow months and 41.68 transactions in six months. The main synthetic app activity is \texttt{transfers\_and\_bill\_pay} (26,496 customer-months); \texttt{balance\_and\_card\_controls} appears in another 4,356 customer-months, and \texttt{account\_status\_check} in 612. Failed payments average 0.25 per customer over six months and unresolved-case share is 4.86\%. This is a pattern of frequent digital self-service, not proof of satisfaction or loyalty.
 
-\textbf{Why it matters.} The static historical label rate is lower than the other segment at 14.21\% (751/5,285), but the group is large. A poorly designed transfer, bill-payment, or card-control flow could inconvenience many customers before it emerges as a complaint. The operational hypothesis is therefore to protect routine completion rather than to send a blanket incentive.
+\textbf{Why it matters.} The static historical label rate is lower than the other segment at 14.36\% (753/5,244), but the group is large. A poorly designed transfer, bill-payment, or card-control flow could inconvenience many customers before it emerges as a complaint. The operational hypothesis is therefore to protect routine completion rather than to send a blanket incentive.
 
 \begin{table}[H]
 \centering
@@ -616,9 +623,9 @@ Falsification & No positive retention effect with a lower 95\% CI above zero, or
 
 \subsubsection{Persona B --- Minh: thin digital relationship, recovery first}
 
-\textbf{Who Minh represents.} Minh represents 4,715 customers (47.15\% of the portfolio). The static profile is not materially defined by wealth: mean age is 38.2, mean credit score 647.5, 46.6\% are recorded female, mean product count is 1.52, median estimated salary is 100,138, and median balance is 98,438 in the same unspecified source currency. Only 0.5\% carry the active-member flag. Recorded country categories are 50.0\% France, 26.1\% Germany, and 23.9\% Spain. The contrast with Linh shows why balance or estimated salary must not stand in for relationship health.
+\textbf{Who Minh represents.} Minh represents 4,756 customers (47.56\% of the portfolio). The static profile is not materially defined by wealth: mean age is 38.1, mean credit score 647.7, 46.6\% are recorded female, mean product count is 1.52, median estimated salary is 100,134, and median balance is 98,315 in the same unspecified source currency. Only 0.2\% carry the active-member flag. Recorded country categories are 49.9\% France, 26.1\% Germany, and 24.0\% Spain. The contrast with Linh shows why balance or estimated salary must not stand in for relationship health.
 
-\textbf{What the simulated six months show.} Minh opens the app 24.42 days in six months, or about 4.1 days in a typical simulated month; simulated inflow appears in 1.35 months and transaction count is 26.35. The group primarily reaches \texttt{account\_status\_check} (28,134 customer-months) and rarely reaches transfer or bill-payment tasks. Failed payments average 0.64 in six months and unresolved-case share is 20.91\%. The historical static label rate is 27.27\% (1,286/4,715). These measures identify a thin simulated relationship and a priority for investigation; they do not diagnose motive, financial vulnerability, or a verified reason for exit.
+\textbf{What the simulated six months show.} Minh opens the app 24.38 days in six months, or about 4.1 days in a typical simulated month; simulated inflow appears in 1.38 months and transaction count is 26.43. The group primarily reaches \texttt{account\_status\_check} (28,452 customer-months) and rarely reaches transfer or bill-payment tasks. Failed payments average 0.64 in six months and unresolved-case share is 14.22\%. The historical static label rate is 27.00\% (1,284/4,756). These measures identify a thin simulated relationship and a priority for investigation; they do not diagnose motive, financial vulnerability, or a verified reason for exit.
 
 \textbf{Why it matters.} The correct first question is not how to sell more. It is whether the customer has a service problem that deserves resolution, or whether a simple, consented re-entry journey can restore a useful routine. An unresolved case overrides marketing eligibility. The group is never described as a bad customer; it is a group for which the bank has not demonstrated a stable digital routine.
 
@@ -682,7 +689,7 @@ The segment cards in Table~\ref{tab:segment-cards} convert the evidence into tes
 \textbf{Field} & \textbf{High digital routine} & \textbf{Lower digital relationship}\\
 \midrule
 Evidence-based name & Customers with an established simulated digital routine & Customers with a thinner simulated digital relationship\\
-Scale and historical-label overlay & 5,285 customers; 14.21\% static historical label rate & 4,715 customers; 27.27\% static historical label rate\\
+Scale and historical-label overlay & 5,244 customers; 14.36\% static historical label rate & 4,756 customers; 27.00\% static historical label rate\\
 What distinguishes the group & Frequent app-active days, recurring inflow months, and higher transaction count in the simulation & Fewer app-active days and inflow months; more simulated failed payments and unresolved-case share\\
 Operational hypothesis to test & Routine tasks should be completed quickly, with contextual help when friction appears & Service recovery or a simple return-to-use journey may be more appropriate than promotion\\
 Proposed comparison & Digital Concierge versus opt-in Value Review & Service Recovery versus a 14-day Reactivation Coach\\
@@ -843,36 +850,7 @@ Before the project can make a real customer insight or operational claim, the ba
 
 The completed analysis supports one carefully bounded conclusion: the V3 simulation generates two large, stable behavioural patterns that are associated with materially different historical-label rates after clustering. This is enough to structure service hypotheses and a measurement plan. It is not enough to deploy a churn model, send a campaign, claim a return on investment, or assert that any pattern explains why customers leave. The highest-value next step is not another persona name; it is obtaining governed behavioural and outcome data, then testing whether the proposed treatments improve a real outcome relative to control.
 
-\section{Churn prediction: required next module and current status}
-
-\subsection{Target and status}
-
-The intended target is the static historical \texttt{Exited}/\texttt{churn} label. The repository currently contains a deterministic demonstration classifier seam, not a trained classifier, calibrated probability, or evaluated champion. There are therefore no valid ROC-AUC, PR-AUC, precision, recall, lift, calibration, fairness, or threshold metrics to report. This section is a pre-specified implementation and reporting contract; it must not be mistaken for a completed model result.
-
-\subsection{Required modelling protocol}
-
-The completed module must compare a dummy baseline, Logistic Regression, Random Forest, and XGBoost. It must use a reproducible train/validation/untouched-test split, stratified where appropriate, with all imputation, encoding, scaling, feature selection, rebalancing, and calibration fit inside training folds only. A time split would be inappropriate until genuine longitudinal outcomes exist. The static target means the product must never present an output as an empirically validated next-quarter probability.
-
-The evaluation pack must report prevalence, ROC-AUC, PR-AUC, precision, recall, F1, confusion matrix, Precision@K, Recall@K, Lift@K, top-decile capture, Brier score, calibration curve, threshold sensitivity, and subgroup results with a minimum cell-size rule. Threshold selection must start from a documented contact-capacity and scenario economics constraint, rather than the default 0.5. Synthetic-feature and source-only ablations are mandatory: an apparent score improvement from the generated extension would be evidence about this simulation, not about a real digital-bank signal.
-
-\begin{table}[H]
-\centering
-\caption{Churn-prediction evidence ledger at report date [implementation status, not \modelestimate].}
-\label{tab:churn-status}
-\small
-\begin{tabularx}{\textwidth}{P{0.29\textwidth}P{0.18\textwidth}Y}
-\toprule
-\textbf{Requirement} & \textbf{Status} & \textbf{Evidence needed before a claim}\\
-\midrule
-Static-label semantics & Complete & Source audit and visible no-horizon limitation.\\
-Dummy/LR/RF/XGBoost comparison & BLOCKED & Versioned training code, split manifest, parameter budget, and reproduced table.\\
-Untouched test and leakage suite & BLOCKED & Train-only transformations, negative leakage tests, and held-out metrics.\\
-Calibration and operating threshold & BLOCKED & Validation-fitted calibrator, Brier/calibration plot, capacity and scenario assumptions.\\
-Subgroup and error review & BLOCKED & Minimum-cell policy, aggregate fairness review, error cases, and OOD policy.\\
-Online/offline parity & BLOCKED & Persisted preprocessing/model, contract test, versioned API response.\\
-\bottomrule
-\end{tabularx}
-\end{table}
+\input{prediction_section}
 
 \input{mlops_section}
 
@@ -880,7 +858,7 @@ Online/offline parity & BLOCKED & Persisted preprocessing/model, contract test, 
 
 \subsection{Recommendation now}
 
-Do not launch an incentive campaign or claim churn reduction from the present prototype. Instead, approve a controlled preparation phase. First, obtain a source licence record and real event definitions for qualifying transaction, app activity, service case, consent, contact cap, and relationship exit. Second, have Finance define contribution, costs, and a bounded break-even scenario. Third, have CRM and Risk approve suppressions and a pilot protocol. Only then should Analytics train the classification candidates and return with an evidence pack for a go/no-go decision.
+Do not launch an incentive campaign or claim churn reduction from the present prototype. Instead, approve a controlled preparation phase. First, obtain a source licence record and real event definitions for qualifying transaction, app activity, service case, consent, contact cap, and relationship exit. Second, have Finance define contribution, costs, and a bounded break-even scenario. Third, have CRM and Risk approve suppressions and a pilot protocol. The classifier is already trained and evaluated (Section~\ref{sec:churn-prediction}): contacting the top 10\% of scores reaches about 40\% of historical leavers. Before it drives any contact, the pilot must show that the chosen treatment changes retention for those customers relative to a control group.
 
 The two segment-specific ideas are useful because they are operationally different. Customers with a lower simulated digital relationship should be considered for service-first routing and a simple reactivation experiment; customers with an established simulated digital routine should be protected from friction through contextual assistance or an opt-in value explanation. Neither group should receive a blanket incentive. This preserves the principle that a predicted label association is not a treatment recommendation.
 
@@ -903,9 +881,9 @@ Post-pilot & Executive sponsor & Stop, iterate, or scale based on incremental ou
 
 \section{Limitations and conclusion}
 
-This is a static-data and synthetic-behaviour prototype. Its strongest completed contribution is an auditable customer-analysis workflow that distinguishes observed source facts from simulation and from future experimentation. The historical churn label has no known prospective horizon. The behavioural tables, segment profiles, service cases, cash-flow scenarios, and decision cube are generated for design and testing; they do not describe a real bank's customers. The classification module is not yet trained, the economic inputs are not approved financial facts, and no treatment has been delivered or measured.
+This is a static-data and synthetic-behaviour prototype. Its strongest completed contribution is an auditable customer-analysis workflow that distinguishes observed source facts from simulation and from future experimentation. The historical churn label has no known prospective horizon. The behavioural tables, segment profiles, service cases, cash-flow scenarios, and decision cube are generated for design and testing; they do not describe a real bank's customers. The classifier ranks historical leavers well (test ROC-AUC 0.867) but on a static label, and its best inputs are profile fields, not behaviour. The economic inputs are not approved financial facts, and no treatment has been delivered or measured.
 
-These boundaries do not make the work unhelpful. They make its next decision clear. The project now has a reproducible structure for moving from static labels to a governed retention system: validate source provenance, collect real event and outcome data, complete a leakage-safe model comparison, preserve the separation between segment, risk, value, and eligibility, and learn from a randomized pilot before scaling. Until those steps are complete, the correct project status is \textbf{IMPLEMENTATION IN PROGRESS / PROTOTYPE ONLY}, not production readiness.
+These boundaries do not make the work unhelpful. They make its next decision clear. The project now has a reproducible structure for moving from static labels to a governed retention system: validate source provenance, collect real event and outcome data, re-validate the model on dated outcomes, preserve the separation between segment, risk, value, and eligibility, and learn from a randomized pilot before scaling. Until those steps are complete, the correct project status is \textbf{IMPLEMENTATION IN PROGRESS / PROTOTYPE ONLY}, not production readiness.
 
 \appendix
 \section{Source Data Dictionary}

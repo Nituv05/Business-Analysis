@@ -1,0 +1,35 @@
+\subsection{Exploratory analysis and finding log}
+\label{sec:eda}
+
+The exploration follows the seven-step workflow of course Section 3.2 and is reproduced by \texttt{notebooks/eda\_report.ipynb}. It starts from four questions taken from the KPI tree (Figure~\ref{fig:kpitree}): where churn is concentrated (Q1), whether the data is fit for that use (Q2), which profile fields separate churners from stayers (Q3), and whether the synthetic behaviour adds information beyond the profile (Q4).
+
+\textbf{Inventory and quality.} The extract has one row per customer, 10{,}000 rows and 12 columns, with a unique \texttt{customer\_id}. It has no missing values, no duplicates and no rows that fail the range rules for age, credit score, tenure, balance, salary, product count and the 0/1 flags. Age has 359 statistical outliers above 62 years; they are valid customers and are kept. Balance is bimodal: 3{,}617 customers (36.2\%) hold exactly zero. The one dimension that fails is timeliness. There is no snapshot date, churn date or horizon, so the label cannot support a forward-looking prediction.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.74\textwidth]{../eda/churn_by_segment.png}
+\caption{Churn rate by customer group with 95\% Wilson intervals and group sizes; dashed line: portfolio rate of 20.4\% [\observed].}
+\label{fig:eda-churn}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{EDA finding log (full version with quality issues and open questions in \texttt{reports/eda/finding\_log.csv}) [\observed{}; F9 \synthetic].}
+\label{tab:finding-log}
+\footnotesize
+\begin{tabularx}{\textwidth}{P{0.04\textwidth}P{0.37\textwidth}Y}
+\toprule
+\textbf{ID} & \textbf{Fact} & \textbf{Implication and next action}\\
+\midrule
+F1 & Germany 32.4\% (814/2{,}509) vs France 16.2\% and Spain 16.7\%. Germany has 25\% of customers and 40\% of exits. & Priority market in the KPI tree. The extract has no reason codes, so complaint and pricing data are needed.\\
+F2 & One product 27.7\% (1{,}409/5{,}084), two products 7.6\% (348/4{,}590); three and four products 82.7\% (220/266) and 100\% (60/60). & Second-product uptake is the leading indicator. 3--4 products are small cells and may record accounts closed before exit, so they are quoted with intervals only.\\
+F3 & Inactive members 26.9\% (1{,}302/4{,}849) vs active 14.3\% (735/5{,}151). & Activity is the most actionable driver, so a reactivation journey targets it directly. The definition of ``active'' must be obtained.\\
+F4 & Churn peaks at 56.0\% for ages 50--59 (487/869) against 7.6\% under 30; median age 45 for churners vs 36. & Strong non-linear driver, which is why tree models beat Logistic Regression. Use it for offer design, not exclusion.\\
+F5 & Zero balance 13.8\% (500/3{,}617) vs positive balance 24.1\% (1{,}537/6{,}383). & Customers with money in the bank leave more often, so losses are value-weighted. Finance must supply margin for the contribution node.\\
+F6 & Card ownership, tenure, credit score and estimated salary barely differ (cards 20.2\% vs 20.8\%). & Do not build actions on these fields; permutation importance confirms they add nothing.\\
+F7 & Women 25.1\% (1{,}139/4{,}543) vs men 16.5\% (898/5{,}457). & A model using gender flags more women. Risk and Compliance must decide on gender and country as inputs.\\
+F8 & 0 missing, 0 duplicate keys, 0 rule failures. & Fit for ranking; unfit for horizon-based prediction. State the limitation on every score.\\
+F9 & Behaviour segments match the active-member flag for 98.8\% of customers. & Segments describe how groups use the bank and guide action design. They add no new risk signal.\\
+\bottomrule
+\end{tabularx}
+\end{table}

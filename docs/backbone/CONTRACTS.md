@@ -30,7 +30,7 @@ flowchart LR
 | Clean profiles | `customers_clean.csv`: CustomerProfile fields + `source_type` | customer_id | preprocessing (Data Engineer) |
 | Labels | `LabelRow`: customer_id, churn (0/1, static source label) | customer_id | preprocessing; never joined into features |
 | Behaviour facts | `behavior/*.csv`: product_holding, customer_snapshot, transaction_month, digital_month, service_case | per table grain | synthetic_v3 (Data Engineer) |
-| Model features | `FeatureRow` = CustomerProfile + BehaviorFeatures (25 columns + customer_id) | customer_id | features.build_features |
+| Model features | `FeatureRow` = CustomerProfile + BehaviorFeatures (24 columns: 10 profile + 14 behaviour, plus customer_id) | customer_id | features.build_features |
 | Split | `SplitRow`: customer_id, split ∈ train/validation/test | customer_id | features.make_split (seeded, stratified, frozen) |
 | Classifier output | `RiskRow`: customer_id, risk_score ∈ [0, 1] | customer_id | classifier bundle |
 | Segmenter output | `SegmentRow`: customer_id, segment_id | customer_id | segmenter bundle |
@@ -75,7 +75,7 @@ joblib can execute code when loaded. Only load bundles produced by this pipeline
 | data / Data Engineer | `generate_demo_raw(seed, n)` | fictional Kaggle-shaped raw table for CI |
 | synthetic_v3 / Data Engineer (from Segmentation) | `generate_bank_tables(customers, seed)` | dict of behaviour tables |
 | features / Classification + Data Engineer | `build_features(customers, tables)`, `make_split(labels, seed)` | FeatureRow, SplitRow |
-| classification / Classification | `train_baseline(...)`, `choose_threshold`, `evaluate`, `SklearnClassifier` | fitted pipeline, threshold, metrics |
+| classification / Classification | `train_model(kind, params, columns)`, `train_baseline`, `choose_threshold`, `evaluate`, `SklearnClassifier` | fitted pipeline, threshold, metrics |
 | segmentation / Segmentation | `train_segmenter(train)`, `describe_segments`, `segment_summary`, `SklearnSegmenter` | pipeline + map, profiles |
 | analysis / Analyst | `summarize(features, labels)` | KPI summary with numerators and denominators |
 | bundles / Leader | `save_bundle`, `load_bundle` | manifest; verified model |

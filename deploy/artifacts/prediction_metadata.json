@@ -2,8 +2,8 @@
   "mode": "real",
   "contract_version": "2.0",
   "model_versions": {
-    "classifier": "classifier-real-90f6625c31bd-lr-baseline-v1",
+    "classifier": "classifier-real-90f6625c31bd-hgb-profile-v1",
     "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
   },
-  "threshold": 0.51
+  "threshold": 0.27
 }
