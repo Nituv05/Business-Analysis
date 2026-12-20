@@ -1,6 +1,6 @@
 # Data dictionary: contract tables
 
-Field rules for the contract tables. The full dictionary of the synthetic behaviour fact tables (`product_holding`, `customer_snapshot`, `transaction_month`, `digital_month`, `service_case`) is owed by the Data Engineer. It must give name, type, unit, valid range and generation logic, as `docs/data_dictionary_v2.md` does for v2. Static source fields are documented in the report appendix.
+Field rules for the contract tables. The full dictionary of the synthetic behaviour fact tables (`product_holding`, `customer_snapshot`, `transaction_month`, `digital_month`, `service_case`) and of the simulated data-quality layer is in `docs/data_dictionary_v3.md`. Static source fields are in `docs/data_dictionary_v1.md` and the report appendix.
 
 ## Feature snapshot (FeatureRow, one row per customer)
 
