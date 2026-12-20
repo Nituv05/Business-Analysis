@@ -1,0 +1,14 @@
+\begin{tabular}{llrrrr}
+\toprule
+Model & Features & ROC-AUC & PR-AUC & Brier & Lift@10\% \\
+\midrule
+Gradient boosting & profile & 0.851 & 0.679 & 0.106 & 4.05 \\
+Random Forest & profile & 0.852 & 0.674 & 0.125 & 3.98 \\
+Logistic Regression & profile & 0.748 & 0.443 & 0.139 & 2.60 \\
+Dummy (prior) & profile & 0.500 & 0.203 & 0.162 & 1.13 \\
+Gradient boosting & profile + behaviour & 0.846 & 0.669 & 0.108 & 3.83 \\
+Random Forest & profile + behaviour & 0.843 & 0.644 & 0.115 & 3.96 \\
+Logistic Regression & profile + behaviour & 0.768 & 0.499 & 0.133 & 2.92 \\
+Dummy (prior) & profile + behaviour & 0.500 & 0.203 & 0.162 & 1.13 \\
+\bottomrule
+\end{tabular}

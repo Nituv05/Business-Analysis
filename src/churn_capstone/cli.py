@@ -70,14 +70,17 @@ def run_stage(stage, directory, config):
         write_json(directory / "eda_summary.json", analysis.summarize(frame, labels))
         return
     if stage == "classifier":
-        model = classification.train_baseline(train, labels, seed=config["seed"])
+        spec = config.get("classifier_model", {"kind": "logistic_regression"})
+        columns = classification.FEATURE_SETS[spec.get("feature_set", "profile_behaviour")]
+        model = classification.train_model(train, labels, spec["kind"], spec.get("params"), columns,
+                                           seed=config["seed"])
         y_valid = classification._aligned_labels(valid, labels)
-        scores = classification.score(model, valid)
+        scores = classification.score(model, valid, columns)
         threshold = classification.choose_threshold(y_valid, scores)
         metrics = classification.evaluate(y_valid, scores, threshold)
         version = _model_version("classifier", config, data_version)
         save_bundle(directory, "classifier", model, model_version=version, mode=config["mode"],
-                    feature_columns=classification.CLASSIFIER_FEATURES, data_version=data_version,
+                    feature_columns=columns, data_version=data_version,
                     threshold=threshold, metrics={f"val_{k}": v for k, v in metrics.items()})
         monitoring.freeze_reference(directory, train, version)
         write_json(directory / "classifier_metrics.json", {

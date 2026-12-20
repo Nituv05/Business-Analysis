@@ -7,9 +7,25 @@
   "behavior_seed": 20261026,
   "split_seed": 2026,
   "segmentation_seed": 20261026,
-  "classifier_tag": "lr-baseline-v1",
+  "classifier_tag": "hgb-profile-v1",
+  "classifier_model": {
+    "kind": "hist_gradient_boosting",
+    "feature_set": "profile",
+    "params": {
+      "learning_rate": 0.03,
+      "max_iter": 150,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 20,
+      "l2_regularization": 1.0
+    }
+  },
   "segmenter_tag": "kmeans-k2-v3",
   "evidently": true,
-  "monitoring": {"psi_threshold": 0.2, "drifted_share_for_review": 0.25, "min_labeled_rows": 200,
-                 "recall_tolerance": 0.10, "roc_auc_tolerance": 0.05}
+  "monitoring": {
+    "psi_threshold": 0.2,
+    "drifted_share_for_review": 0.25,
+    "min_labeled_rows": 200,
+    "recall_tolerance": 0.1,
+    "roc_auc_tolerance": 0.05
+  }
 }

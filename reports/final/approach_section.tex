@@ -1,0 +1,74 @@
+\section{Analytical approach: CRISP-DM and KPI tree}
+\label{sec:approach}
+
+\subsection{Project process}
+
+The project follows CRISP-DM. Table~\ref{tab:crispdm} maps each phase to what was produced and where it is reported. The phases were not run once in order. Two loops changed the outcome: the data-preparation audit found a generator defect, which was fixed before modelling, and the model evaluation showed that the synthetic behaviour adds no predictive information, which changed the served model.
+
+\begin{table}[H]
+\centering
+\caption{CRISP-DM phases, outputs and report sections.}
+\label{tab:crispdm}
+\small
+\begin{tabularx}{\textwidth}{P{0.20\textwidth}Y P{0.17\textwidth}}
+\toprule
+\textbf{Phase} & \textbf{What the project produced} & \textbf{Where}\\
+\midrule
+Business understanding & Decision question, KPI tree, success criteria for analytics and for the business & Sections~\ref{sec:problem} and~\ref{sec:approach}\\
+Data understanding & Source audit, seven-step EDA with a finding log (Table~\ref{tab:finding-log}), descriptive KPIs with numerators and denominators & Section~\ref{sec:eda}\\
+Data preparation & Preprocessing contract, seeded synthetic behaviour layer, data-quality audit and cleaning rules, 24-column feature table, frozen stratified split & Section~\ref{sec:data}\\
+Modelling & Behavioural segmentation (K-Means, $k=2$); churn classifier comparison (34 candidates) & Sections~\ref{sec:segmentation} and~\ref{sec:churn-prediction}\\
+Evaluation & Locked test, contact-capacity lift, calibration, subgroups; segment stability; go/no-go criteria & Sections~\ref{sec:segmentation} and~\ref{sec:churn-prediction}\\
+Deployment & Versioned model bundles, API, dashboard, drift and performance monitoring, retraining policy & Section~\ref{sec:mlops}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{KPI tree}
+
+The project's outcome metric is the contribution the bank keeps from its existing customers. Figure~\ref{fig:kpitree} decomposes it into drivers the data can observe and the leading indicators a retention team can act on. The tree follows the course's rule that every analytics project targets a node that matters for a decision: churn prediction targets the \emph{who} (which customers to contact first), segmentation targets the \emph{how} (which journey fits them), and the pilot measures whether the action moves the retention rate.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[x=1mm, y=1mm,
+  box/.style={rounded corners=2pt, align=center, inner sep=3pt, anchor=north, font=\footnotesize, execute at begin node=\setstretch{1}},
+  kpi/.style={box, draw=MondBlue, fill=MondLight, text width=#1},
+  diag/.style={box, draw=MondTeal, fill=white, text width=#1},
+  lead/.style={box, draw=MondGold, fill=white, text width=#1},
+  act/.style={box, text=MondGray, font=\footnotesize\itshape, text width=#1},
+  edge/.style={draw=MondGray, thick}
+]
+\node[kpi=86mm, font=\small] (root) at (0,0) {\textbf{Retained contribution from existing customers}\\ = customers $\times$ retention rate $\times$ contribution per customer};
+\node[kpi=34mm] (n) at (-58,-24) {Active customer base\\\textbf{10{,}000}};
+\node[kpi=34mm] (r) at (0,-24) {Retention rate\\\textbf{79.6\%} (churn 20.4\%)};
+\node[kpi=34mm] (v) at (58,-24) {Contribution per customer\\\textbf{not in the data}};
+\foreach \t in {n,r,v} {\draw[edge] (root.south) -- ++(0,-4) -| (\t.north);}
+\node[diag=30mm] (n1) at (-66,-42) {New-customer acquisition\\\textit{out of scope}};
+\node[diag=27mm] (r1) at (-32,-42) {Churn by market\\Germany \textbf{32.4\%}\\France 16.2\%, Spain 16.7\%};
+\node[diag=27mm] (r2) at (0,-42) {Churn by product depth\\1 product \textbf{27.7\%}\\2 products 7.6\%};
+\node[diag=27mm] (r3) at (32,-42) {Churn by activity\\inactive \textbf{26.9\%}\\active 14.3\%};
+\node[diag=27mm] (v1) at (66,-42) {Balance, products held\\\textit{inputs, not profit}};
+\draw[edge] (n.south) -- ++(0,-3) -| (n1.north);
+\foreach \t in {r1,r2,r3} {\draw[edge] (r.south) -- ++(0,-3) -| (\t.north);}
+\draw[edge] (v.south) -- ++(0,-3) -| (v1.north);
+\node[lead=27mm] (l1) at (-32,-67) {Risk-score rank\\top 10\% $\to$ 40\% of churners};
+\node[lead=27mm] (l2) at (0,-67) {Second-product uptake};
+\node[lead=27mm] (l3) at (32,-67) {App-active days, inflow months, unresolved cases \textit{(synthetic)}};
+\foreach \a/\b in {r1/l1,r2/l2,r3/l3} {\draw[edge] (\a.south) -- (\b.north);}
+\node[act=27mm] at (-32,-87) {\textbf{Act:} contact queue by score};
+\node[act=27mm] at (0,-87) {\textbf{Act:} product review for one-product customers};
+\node[act=27mm] at (32,-87) {\textbf{Act:} service-first routing, reactivation};
+\end{tikzpicture}}
+\caption{KPI tree for Bank X. Blue boxes: outcome and drivers with observed values; teal: diagnostic splits \observed; gold: leading indicators the project measures; italics: the action each indicator triggers. Contribution per customer is not available in the data and is supplied by Finance before any value claim.}
+\label{fig:kpitree}
+\end{figure}
+
+\subsection{Success criteria}
+
+Following CRISP-DM, success is defined twice, before modelling:
+
+\begin{itemize}
+\item \textbf{Analytics success.} A classifier that ranks churners clearly better than a dummy and the linear baseline on an untouched test split, with calibrated scores and no subgroup collapse; segments that are stable across seeds and operationally distinct. Both were met (Sections~\ref{sec:segmentation} and~\ref{sec:churn-prediction}).
+\item \textbf{Business success.} A higher retention rate in a treated group than in a randomized control group, at a cost below the contribution retained. This can only be measured by the pilot (Table~\ref{tab:roadmap}); the project does not claim it.
+\end{itemize}

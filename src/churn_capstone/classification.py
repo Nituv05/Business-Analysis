@@ -1,10 +1,11 @@
 """Classification seam (owner: ML Classification).
 
-`train_baseline` is the integration reference: a class-weighted Logistic
-Regression so the API, dashboard and monitoring run end-to-end. The owner adds
-the Random Forest / XGBoost comparison and imbalance study, then ships the
-selected sklearn-compatible pipeline through `bundles.save_bundle`. Anything
-with `predict_proba` on a DataFrame of `feature_columns` works with the loader.
+`build_model` makes one of four candidate pipelines (dummy prior, class-weighted
+Logistic Regression, Random Forest, histogram gradient boosting). The model
+comparison in `model_selection` picks one on the validation split; the pipeline
+stage trains the kind and parameters named in the config (`classifier_model`).
+`train_baseline` keeps the Logistic Regression reference. Anything with
+`predict_proba` on a DataFrame of `feature_columns` works with the bundle loader.
 """
 from dataclasses import dataclass
 from typing import Protocol
@@ -12,6 +13,8 @@ from typing import Protocol
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     average_precision_score, confusion_matrix, f1_score, precision_score, recall_score,
@@ -20,9 +23,12 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from .contracts import CATEGORICAL_COLUMNS, FEATURE_COLUMNS, RiskRow, feature_frame, validate_table
+from .contracts import (
+    CATEGORICAL_COLUMNS, FEATURE_COLUMNS, PROFILE_COLUMNS, RiskRow, feature_frame, validate_table,
+)
 
 CLASSIFIER_FEATURES = FEATURE_COLUMNS
+FEATURE_SETS = {"profile": PROFILE_COLUMNS, "profile_behaviour": FEATURE_COLUMNS}
 
 
 class Classifier(Protocol):
@@ -56,15 +62,40 @@ def _preprocessor(columns):
     ])
 
 
-def train_baseline(train_features, train_labels, columns=CLASSIFIER_FEATURES, seed=42):
-    """Fit the reference Logistic Regression; labels are aligned by customer ID."""
+MODEL_KINDS = ("dummy", "logistic_regression", "random_forest", "hist_gradient_boosting")
+
+
+def _estimator(kind, params, seed):
+    params = dict(params or {})
+    if kind == "dummy":
+        return DummyClassifier(strategy="prior")
+    if kind == "logistic_regression":
+        return LogisticRegression(**{"class_weight": "balanced", "max_iter": 2000, "random_state": seed, **params})
+    if kind == "random_forest":
+        return RandomForestClassifier(**{"n_estimators": 400, "class_weight": "balanced_subsample",
+                                         "n_jobs": -1, "random_state": seed, **params})
+    if kind == "hist_gradient_boosting":
+        return HistGradientBoostingClassifier(**{"random_state": seed, **params})
+    raise ValueError(f"Unknown classifier kind {kind!r}; expected one of {MODEL_KINDS}")
+
+
+def build_model(kind="logistic_regression", params=None, columns=CLASSIFIER_FEATURES, seed=42):
+    """Unfitted pipeline: train-only preprocessing followed by the chosen estimator."""
+    return Pipeline([("preprocess", _preprocessor(columns)), ("model", _estimator(kind, params, seed))])
+
+
+def train_model(train_features, train_labels, kind="logistic_regression", params=None,
+                columns=CLASSIFIER_FEATURES, seed=42):
+    """Fit a candidate on training rows; labels are aligned by customer ID."""
     y = _aligned_labels(train_features, train_labels)
-    model = Pipeline([
-        ("preprocess", _preprocessor(columns)),
-        ("model", LogisticRegression(class_weight="balanced", max_iter=2000, random_state=seed)),
-    ])
+    model = build_model(kind, params, columns, seed)
     model.fit(feature_frame(train_features, columns), y)
     return model
+
+
+def train_baseline(train_features, train_labels, columns=CLASSIFIER_FEATURES, seed=42):
+    """Fit the reference Logistic Regression."""
+    return train_model(train_features, train_labels, "logistic_regression", None, columns, seed)
 
 
 def _aligned_labels(features, labels):

@@ -1,0 +1,617 @@
+{
+  "protocol": "Train on the training split; choose kind, parameters, feature set and F1 threshold on validation by PR-AUC; score the selected model and the Logistic Regression baseline once on the untouched test split.",
+  "selected": {
+    "kind": "hist_gradient_boosting",
+    "feature_set": "profile",
+    "params": {
+      "learning_rate": 0.03,
+      "max_leaf_nodes": 15,
+      "max_iter": 150,
+      "min_samples_leaf": 20,
+      "l2_regularization": 1.0
+    }
+  },
+  "candidates_evaluated": 34,
+  "behaviour_ablation_validation": {
+    "kind": "hist_gradient_boosting",
+    "profile_pr_auc": 0.6786950645902715,
+    "profile_roc_auc": 0.8514662582459193,
+    "profile_behaviour_pr_auc": 0.6685025242775886,
+    "profile_behaviour_roc_auc": 0.8462669140635242
+  },
+  "test": {
+    "selected": {
+      "kind": "hist_gradient_boosting",
+      "params": {
+        "learning_rate": 0.03,
+        "max_leaf_nodes": 15,
+        "max_iter": 150,
+        "min_samples_leaf": 20,
+        "l2_regularization": 1.0
+      },
+      "feature_columns": [
+        "credit_score",
+        "country",
+        "gender",
+        "age",
+        "tenure",
+        "balance",
+        "products_number",
+        "credit_card",
+        "active_member",
+        "estimated_salary"
+      ],
+      "validation": {
+        "rows": 2000,
+        "positives": 407,
+        "threshold": 0.27,
+        "roc_auc": 0.8514662582459193,
+        "pr_auc": 0.6786950645902715,
+        "precision": 0.5735930735930735,
+        "recall": 0.6511056511056511,
+        "f1": 0.6098964326812428,
+        "tp": 265,
+        "fp": 197,
+        "fn": 142,
+        "tn": 1396,
+        "brier": 0.10600435011099997,
+        "mean_score": 0.1967838056572762,
+        "base_rate": 0.2035,
+        "contacted_5": 100,
+        "precision_at_5": 0.91,
+        "capture_at_5": 0.22358722358722358,
+        "lift_at_5": 4.471744471744472,
+        "contacted_10": 200,
+        "precision_at_10": 0.825,
+        "capture_at_10": 0.40540540540540543,
+        "lift_at_10": 4.054054054054054,
+        "contacted_20": 400,
+        "precision_at_20": 0.6,
+        "capture_at_20": 0.5896805896805897,
+        "lift_at_20": 2.9484029484029484,
+        "contacted_30": 600,
+        "precision_at_30": 0.5016666666666667,
+        "capture_at_30": 0.7395577395577395,
+        "lift_at_30": 2.4651924651924655
+      },
+      "metrics": {
+        "rows": 2000,
+        "positives": 407,
+        "threshold": 0.27,
+        "roc_auc": 0.8670966806560026,
+        "pr_auc": 0.6982879176711917,
+        "precision": 0.569937369519833,
+        "recall": 0.6707616707616708,
+        "f1": 0.6162528216704289,
+        "tp": 273,
+        "fp": 206,
+        "fn": 134,
+        "tn": 1387,
+        "brier": 0.1019481833885811,
+        "mean_score": 0.20472882377469984,
+        "base_rate": 0.2035,
+        "contacted_5": 100,
+        "precision_at_5": 0.93,
+        "capture_at_5": 0.2285012285012285,
+        "lift_at_5": 4.570024570024571,
+        "contacted_10": 200,
+        "precision_at_10": 0.82,
+        "capture_at_10": 0.40294840294840295,
+        "lift_at_10": 4.0294840294840295,
+        "contacted_20": 400,
+        "precision_at_20": 0.6375,
+        "capture_at_20": 0.6265356265356266,
+        "lift_at_20": 3.1326781326781328,
+        "contacted_30": 600,
+        "precision_at_30": 0.5083333333333333,
+        "capture_at_30": 0.7493857493857494,
+        "lift_at_30": 2.497952497952498
+      },
+      "threshold_sensitivity": [
+        {
+          "threshold": 0.2,
+          "flagged_share": 0.307,
+          "precision": 0.498371335504886,
+          "recall": 0.7518427518427518,
+          "f1": 0.5994123408423114
+        },
+        {
+          "threshold": 0.25,
+          "flagged_share": 0.2565,
+          "precision": 0.5477582846003899,
+          "recall": 0.6904176904176904,
+          "f1": 0.6108695652173913
+        },
+        {
+          "threshold": 0.3,
+          "flagged_share": 0.2135,
+          "precision": 0.6159250585480094,
+          "recall": 0.6461916461916462,
+          "f1": 0.6306954436450839
+        },
+        {
+          "threshold": 0.35,
+          "flagged_share": 0.182,
+          "precision": 0.6703296703296703,
+          "recall": 0.5995085995085995,
+          "f1": 0.6329442282749675
+        },
+        {
+          "threshold": 0.4,
+          "flagged_share": 0.161,
+          "precision": 0.7018633540372671,
+          "recall": 0.5552825552825553,
+          "f1": 0.6200274348422496
+        },
+        {
+          "threshold": 0.45,
+          "flagged_share": 0.1435,
+          "precision": 0.7212543554006968,
+          "recall": 0.5085995085995086,
+          "f1": 0.5965417867435159
+        },
+        {
+          "threshold": 0.5,
+          "flagged_share": 0.1285,
+          "precision": 0.7665369649805448,
+          "recall": 0.48402948402948404,
+          "f1": 0.5933734939759037
+        },
+        {
+          "threshold": 0.55,
+          "flagged_share": 0.1135,
+          "precision": 0.7929515418502202,
+          "recall": 0.44226044226044225,
+          "f1": 0.5678233438485805
+        },
+        {
+          "threshold": 0.6,
+          "flagged_share": 0.1025,
+          "precision": 0.8195121951219512,
+          "recall": 0.41277641277641275,
+          "f1": 0.5490196078431373
+        },
+        {
+          "threshold": 0.65,
+          "flagged_share": 0.088,
+          "precision": 0.8522727272727273,
+          "recall": 0.36855036855036855,
+          "f1": 0.5145797598627787
+        },
+        {
+          "threshold": 0.7,
+          "flagged_share": 0.0785,
+          "precision": 0.8726114649681529,
+          "recall": 0.3366093366093366,
+          "f1": 0.4858156028368794
+        }
+      ],
+      "subgroups": [
+        {
+          "group": "country",
+          "value": "France",
+          "rows": 996,
+          "churn_rate": 0.1716867469879518,
+          "flagged_share": 0.18674698795180722,
+          "recall": 0.6549707602339181,
+          "precision": 0.6021505376344086,
+          "roc_auc": 0.878047138047138
+        },
+        {
+          "group": "country",
+          "value": "Germany",
+          "rows": 503,
+          "churn_rate": 0.2922465208747515,
+          "flagged_share": 0.3956262425447316,
+          "recall": 0.7482993197278912,
+          "precision": 0.5527638190954773,
+          "roc_auc": 0.8475598104410305
+        },
+        {
+          "group": "country",
+          "value": "Spain",
+          "rows": 501,
+          "churn_rate": 0.17764471057884232,
+          "flagged_share": 0.18762475049900199,
+          "recall": 0.5730337078651685,
+          "precision": 0.5425531914893617,
+          "roc_auc": 0.8432147921893749
+        },
+        {
+          "group": "gender",
+          "value": "Female",
+          "rows": 933,
+          "churn_rate": 0.2357984994640943,
+          "flagged_share": 0.3065380493033226,
+          "recall": 0.7181818181818181,
+          "precision": 0.5524475524475524,
+          "roc_auc": 0.8561328573250032
+        },
+        {
+          "group": "gender",
+          "value": "Male",
+          "rows": 1067,
+          "churn_rate": 0.17525773195876287,
+          "flagged_share": 0.18088097469540768,
+          "recall": 0.6149732620320856,
+          "precision": 0.5958549222797928,
+          "roc_auc": 0.8744227029654836
+        },
+        {
+          "group": "age_band",
+          "value": "<30",
+          "rows": 326,
+          "churn_rate": 0.06748466257668712,
+          "flagged_share": 0.03067484662576687,
+          "recall": 0.13636363636363635,
+          "precision": 0.3,
+          "roc_auc": 0.7361692583732057
+        },
+        {
+          "group": "age_band",
+          "value": "30-39",
+          "rows": 875,
+          "churn_rate": 0.10742857142857143,
+          "flagged_share": 0.096,
+          "recall": 0.39361702127659576,
+          "precision": 0.44047619047619047,
+          "roc_auc": 0.8146538807311956
+        },
+        {
+          "group": "age_band",
+          "value": "40-49",
+          "rows": 496,
+          "churn_rate": 0.3024193548387097,
+          "flagged_share": 0.40524193548387094,
+          "recall": 0.7,
+          "precision": 0.5223880597014925,
+          "roc_auc": 0.7970905587668594
+        },
+        {
+          "group": "age_band",
+          "value": "50-59",
+          "rows": 192,
+          "churn_rate": 0.5677083333333334,
+          "flagged_share": 0.7552083333333334,
+          "recall": 0.926605504587156,
+          "precision": 0.696551724137931,
+          "roc_auc": 0.8652592019453963
+        },
+        {
+          "group": "age_band",
+          "value": "60+",
+          "rows": 111,
+          "churn_rate": 0.2882882882882883,
+          "flagged_share": 0.35135135135135137,
+          "recall": 0.84375,
+          "precision": 0.6923076923076923,
+          "roc_auc": 0.9584651898734178
+        },
+        {
+          "group": "segment_id",
+          "value": "segment_high_digital",
+          "rows": 1059,
+          "churn_rate": 0.13503305004721436,
+          "flagged_share": 0.16147308781869688,
+          "recall": 0.5174825174825175,
+          "precision": 0.4327485380116959,
+          "roc_auc": 0.8314387577488014
+        },
+        {
+          "group": "segment_id",
+          "value": "segment_lower_digital",
+          "rows": 941,
+          "churn_rate": 0.28055260361317746,
+          "flagged_share": 0.3273113708820404,
+          "recall": 0.7537878787878788,
+          "precision": 0.6461038961038961,
+          "roc_auc": 0.8786619891678975
+        }
+      ]
+    },
+    "baseline": {
+      "kind": "logistic_regression",
+      "params": {
+        "class_weight": null
+      },
+      "feature_columns": [
+        "credit_score",
+        "country",
+        "gender",
+        "age",
+        "tenure",
+        "balance",
+        "products_number",
+        "credit_card",
+        "active_member",
+        "estimated_salary",
+        "transaction_count_6m",
+        "transaction_amount_6m",
+        "digital_transaction_share",
+        "cash_withdrawal_share",
+        "app_active_days_6m",
+        "app_sessions_6m",
+        "failed_payments_6m",
+        "inflow_6m",
+        "inflow_months",
+        "outflow_6m",
+        "service_cases_6m",
+        "unresolved_cases_6m",
+        "inflow_trend_ratio",
+        "unresolved_case_share"
+      ],
+      "validation": {
+        "rows": 2000,
+        "positives": 407,
+        "threshold": 0.26,
+        "roc_auc": 0.7682505309623954,
+        "pr_auc": 0.4992506459808572,
+        "precision": 0.43843283582089554,
+        "recall": 0.5773955773955773,
+        "f1": 0.4984093319194062,
+        "tp": 235,
+        "fp": 301,
+        "fn": 172,
+        "tn": 1292,
+        "brier": 0.1334431980776904,
+        "mean_score": 0.20378683557407118,
+        "base_rate": 0.2035,
+        "contacted_5": 100,
+        "precision_at_5": 0.72,
+        "capture_at_5": 0.1769041769041769,
+        "lift_at_5": 3.538083538083538,
+        "contacted_10": 200,
+        "precision_at_10": 0.595,
+        "capture_at_10": 0.29238329238329236,
+        "lift_at_10": 2.923832923832924,
+        "contacted_20": 400,
+        "precision_at_20": 0.4925,
+        "capture_at_20": 0.48402948402948404,
+        "lift_at_20": 2.4201474201474205,
+        "contacted_30": 600,
+        "precision_at_30": 0.41333333333333333,
+        "capture_at_30": 0.6093366093366094,
+        "lift_at_30": 2.031122031122031
+      },
+      "metrics": {
+        "rows": 2000,
+        "positives": 407,
+        "threshold": 0.26,
+        "roc_auc": 0.7783160664516596,
+        "pr_auc": 0.5120544432387937,
+        "precision": 0.45640074211502785,
+        "recall": 0.6044226044226044,
+        "f1": 0.5200845665961945,
+        "tp": 246,
+        "fp": 293,
+        "fn": 161,
+        "tn": 1300,
+        "brier": 0.13122197784422318,
+        "mean_score": 0.20458214029731153,
+        "base_rate": 0.2035,
+        "contacted_5": 100,
+        "precision_at_5": 0.71,
+        "capture_at_5": 0.17444717444717445,
+        "lift_at_5": 3.488943488943489,
+        "contacted_10": 200,
+        "precision_at_10": 0.62,
+        "capture_at_10": 0.3046683046683047,
+        "lift_at_10": 3.046683046683047,
+        "contacted_20": 400,
+        "precision_at_20": 0.505,
+        "capture_at_20": 0.4963144963144963,
+        "lift_at_20": 2.481572481572482,
+        "contacted_30": 600,
+        "precision_at_30": 0.42833333333333334,
+        "capture_at_30": 0.6314496314496314,
+        "lift_at_30": 2.104832104832105
+      },
+      "threshold_sensitivity": [
+        {
+          "threshold": 0.2,
+          "flagged_share": 0.3545,
+          "precision": 0.3906911142454161,
+          "recall": 0.6805896805896806,
+          "f1": 0.496415770609319
+        },
+        {
+          "threshold": 0.25,
+          "flagged_share": 0.2775,
+          "precision": 0.45045045045045046,
+          "recall": 0.6142506142506142,
+          "f1": 0.5197505197505198
+        },
+        {
+          "threshold": 0.3,
+          "flagged_share": 0.224,
+          "precision": 0.484375,
+          "recall": 0.5331695331695332,
+          "f1": 0.5076023391812865
+        },
+        {
+          "threshold": 0.35,
+          "flagged_share": 0.185,
+          "precision": 0.5243243243243243,
+          "recall": 0.47665847665847666,
+          "f1": 0.49935649935649934
+        },
+        {
+          "threshold": 0.4,
+          "flagged_share": 0.1425,
+          "precision": 0.5543859649122806,
+          "recall": 0.3882063882063882,
+          "f1": 0.45664739884393063
+        },
+        {
+          "threshold": 0.45,
+          "flagged_share": 0.112,
+          "precision": 0.6116071428571429,
+          "recall": 0.3366093366093366,
+          "f1": 0.43423137876386686
+        },
+        {
+          "threshold": 0.5,
+          "flagged_share": 0.085,
+          "precision": 0.6294117647058823,
+          "recall": 0.2628992628992629,
+          "f1": 0.3708838821490468
+        },
+        {
+          "threshold": 0.55,
+          "flagged_share": 0.063,
+          "precision": 0.6746031746031746,
+          "recall": 0.20884520884520885,
+          "f1": 0.31894934333958724
+        },
+        {
+          "threshold": 0.6,
+          "flagged_share": 0.0535,
+          "precision": 0.6915887850467289,
+          "recall": 0.18181818181818182,
+          "f1": 0.28793774319066145
+        },
+        {
+          "threshold": 0.65,
+          "flagged_share": 0.042,
+          "precision": 0.7261904761904762,
+          "recall": 0.14987714987714987,
+          "f1": 0.2484725050916497
+        },
+        {
+          "threshold": 0.7,
+          "flagged_share": 0.0275,
+          "precision": 0.7272727272727273,
+          "recall": 0.09828009828009827,
+          "f1": 0.17316017316017315
+        }
+      ],
+      "subgroups": [
+        {
+          "group": "country",
+          "value": "France",
+          "rows": 996,
+          "churn_rate": 0.1716867469879518,
+          "flagged_share": 0.1686746987951807,
+          "recall": 0.49122807017543857,
+          "precision": 0.5,
+          "roc_auc": 0.7853553074605706
+        },
+        {
+          "group": "country",
+          "value": "Germany",
+          "rows": 503,
+          "churn_rate": 0.2922465208747515,
+          "flagged_share": 0.5308151093439364,
+          "recall": 0.8027210884353742,
+          "precision": 0.4419475655430712,
+          "roc_auc": 0.7525605747917145
+        },
+        {
+          "group": "country",
+          "value": "Spain",
+          "rows": 501,
+          "churn_rate": 0.17764471057884232,
+          "flagged_share": 0.20758483033932135,
+          "recall": 0.4943820224719101,
+          "precision": 0.4230769230769231,
+          "roc_auc": 0.7517181193411148
+        },
+        {
+          "group": "gender",
+          "value": "Female",
+          "rows": 933,
+          "churn_rate": 0.2357984994640943,
+          "flagged_share": 0.36977491961414793,
+          "recall": 0.6863636363636364,
+          "precision": 0.43768115942028984,
+          "roc_auc": 0.775168940456458
+        },
+        {
+          "group": "gender",
+          "value": "Male",
+          "rows": 1067,
+          "churn_rate": 0.17525773195876287,
+          "flagged_share": 0.18181818181818182,
+          "recall": 0.5080213903743316,
+          "precision": 0.4896907216494845,
+          "roc_auc": 0.7750546912980067
+        },
+        {
+          "group": "age_band",
+          "value": "<30",
+          "rows": 326,
+          "churn_rate": 0.06748466257668712,
+          "flagged_share": 0.03987730061349693,
+          "recall": 0.09090909090909091,
+          "precision": 0.15384615384615385,
+          "roc_auc": 0.7168062200956938
+        },
+        {
+          "group": "age_band",
+          "value": "30-39",
+          "rows": 875,
+          "churn_rate": 0.10742857142857143,
+          "flagged_share": 0.12914285714285714,
+          "recall": 0.3723404255319149,
+          "precision": 0.30973451327433627,
+          "roc_auc": 0.7098101179611519
+        },
+        {
+          "group": "age_band",
+          "value": "40-49",
+          "rows": 496,
+          "churn_rate": 0.3024193548387097,
+          "flagged_share": 0.375,
+          "recall": 0.5866666666666667,
+          "precision": 0.4731182795698925,
+          "roc_auc": 0.684971098265896
+        },
+        {
+          "group": "age_band",
+          "value": "50-59",
+          "rows": 192,
+          "churn_rate": 0.5677083333333334,
+          "flagged_share": 0.671875,
+          "recall": 0.8165137614678899,
+          "precision": 0.689922480620155,
+          "roc_auc": 0.7212335580855531
+        },
+        {
+          "group": "age_band",
+          "value": "60+",
+          "rows": 111,
+          "churn_rate": 0.2882882882882883,
+          "flagged_share": 0.8828828828828829,
+          "recall": 1.0,
+          "precision": 0.32653061224489793,
+          "roc_auc": 0.8125
+        },
+        {
+          "group": "segment_id",
+          "value": "segment_high_digital",
+          "rows": 1059,
+          "churn_rate": 0.13503305004721436,
+          "flagged_share": 0.15864022662889518,
+          "recall": 0.34265734265734266,
+          "precision": 0.2916666666666667,
+          "roc_auc": 0.7112178214798303
+        },
+        {
+          "group": "segment_id",
+          "value": "segment_lower_digital",
+          "rows": 941,
+          "churn_rate": 0.28055260361317746,
+          "flagged_share": 0.3942614240170032,
+          "recall": 0.7462121212121212,
+          "precision": 0.5309973045822103,
+          "roc_auc": 0.8102927353296628
+        }
+      ]
+    }
+  },
+  "limitations": [
+    "The Kaggle label is static with no time window: scores rank customers by risk; they are not next-quarter probabilities.",
+    "15 behaviour features are synthetic (seeded v3 generator), so their importance is not evidence about real customer behaviour.",
+    "Hyper-parameters were chosen on one validation split; the test split was used once, afterwards."
+  ]
+}

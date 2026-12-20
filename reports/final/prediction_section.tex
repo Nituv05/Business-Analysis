@@ -1,0 +1,109 @@
+\section{Churn prediction: model comparison and locked test evaluation}
+\label{sec:churn-prediction}
+
+\subsection{Target and protocol}
+
+The target is the static historical \texttt{churn} label of the Kaggle extract: 2{,}037 of 10{,}000 customers (20.37\%) \observed. The label has no observation date or horizon. A score therefore ranks customers by their similarity to past leavers; it is not a validated next-quarter probability, and the report never presents it as one.
+
+The protocol fixes every choice before the test data are touched:
+
+\begin{enumerate}
+\item \textbf{Split.} One stratified 60/20/20 customer split (seed 2026): 6{,}000 training, 2{,}000 validation and 2{,}000 test customers, each with a churn rate of about 20.4\%. The split file is versioned with the data checksum.
+\item \textbf{Train-only preprocessing.} One-hot encoding of country and gender and standard scaling of numeric columns sit inside each model pipeline, so they are fitted on training rows only (course Section 4.3).
+\item \textbf{Candidates.} Four model kinds: a dummy prior, Logistic Regression, Random Forest and histogram gradient boosting (scikit-learn's \texttt{HistGradientBoostingClassifier}, the same boosted-tree family as XGBoost, chosen so the served image needs no extra library). Each kind has a small parameter grid and is fitted on two feature sets: the 10 Kaggle profile columns, and the same columns plus the 14 synthetic behaviour columns. In total 34 candidates.
+\item \textbf{Selection on validation.} The model with the highest validation PR-AUC is selected, because a retention queue needs the minority class ranked well. Its decision threshold is the value that maximises validation F1.
+\item \textbf{Locked test.} Only the selected model and the Logistic Regression baseline are then scored on the test split, once. Nothing is chosen from test results.
+\end{enumerate}
+
+The code is \texttt{src/churn\_capstone/model\_selection.py}; \texttt{python -m churn\_capstone.model\_selection} reproduces every number and figure in this section from the pipeline outputs.
+
+\subsection{Validation comparison}
+
+\begin{table}[H]
+\centering
+\caption{Best configuration of each model kind and feature set on the validation split (2{,}000 customers, 407 churners) [\modelestimate].}
+\label{tab:model-comparison}
+\small
+\input{../classification/comparison_table.tex}
+\end{table}
+
+Three results matter for the decision:
+
+\begin{itemize}
+\item \textbf{Tree ensembles clearly beat the linear baseline.} Gradient boosting and Random Forest reach a validation ROC-AUC of about 0.85 against 0.75--0.77 for Logistic Regression. Churn in this portfolio is non-linear: it rises steeply with age up to the 50s and is extreme for three- and four-product customers, which a linear score cannot represent.
+\item \textbf{Gradient boosting on the profile columns is selected} (PR-AUC 0.679). Random Forest is almost as good on ROC-AUC but less well calibrated (Brier 0.125 against 0.106).
+\item \textbf{The synthetic behaviour columns add nothing.} With them, the best gradient-boosting PR-AUC falls from 0.679 to 0.669. This is the ablation the earlier protocol required. It is expected: the generator derives behaviour from static fields such as the active-member flag, so the behaviour carries no information the profile does not already have. The served model therefore uses the 10 profile columns only.
+\end{itemize}
+
+\subsection{Locked test result and business evaluation}
+
+\begin{table}[H]
+\centering
+\caption{Selected model and baseline on the untouched test split, scored once [\modelestimate].}
+\label{tab:test-evaluation}
+\small
+\input{../classification/test_table.tex}
+\end{table}
+
+On the test split the selected model reaches ROC-AUC 0.867 and PR-AUC 0.698, slightly above its validation values, so the validation choice did not overfit. Technical metrics are not a business evaluation, however. The decision a retention team faces is how many customers it can contact. Figure~\ref{fig:gains} answers that directly:
+
+\begin{itemize}
+\item \textbf{Capacity of 10\% of customers.} Contacting the 200 highest-scored test customers reaches 164 churners (82\% precision, 40\% of all churners), against about 41 from a random 200. That is a lift of 4.0, compared with 3.05 for the Logistic Regression baseline.
+\item \textbf{Capacity of 20\%.} 400 contacts reach 63\% of churners at 64\% precision (lift 3.1).
+\item \textbf{Default threshold.} The validation-chosen threshold of 0.27 flags 25\% of test customers, with 57\% precision and 67\% recall.
+\end{itemize}
+
+Whether any of these operating points creates value depends on the contribution kept per retained customer, the cost per contact and the uplift of the treatment. None of these is known: the data contain no margin, cost or treatment outcome. The threshold should therefore be set from contact capacity, and the value question answered by the randomized pilot in the roadmap (Table~\ref{tab:roadmap}), not by the model.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{../classification/gains_test.png}
+\caption{Cumulative gains on the test split: share of churners reached when customers are contacted from the highest score down. Vertical lines mark 10\% and 20\% contact capacity [\modelestimate].}
+\label{fig:gains}
+\end{figure}
+
+\subsection{Calibration, drivers and subgroups}
+
+\textbf{Calibration.} The selected model's mean test score is 0.205 against a churn rate of 0.203, and its Brier score is 0.102 (Logistic Regression: 0.131; predicting the base rate for everyone: 0.162). Figure~\ref{fig:calibration} shows the deciles close to the diagonal. Scores can be read as historical-label frequencies for similar customers, still without a time horizon.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../classification/calibration_test.png}
+\caption{Calibration by score decile, test split.}
+\label{fig:calibration}
+\end{subfigure}\hfill
+\begin{subfigure}{0.50\textwidth}
+\centering
+\includegraphics[width=\textwidth]{../classification/importance_validation.png}
+\caption{Permutation importance, validation split.}
+\label{fig:importance}
+\end{subfigure}
+\caption{Calibration and drivers of the selected model [\modelestimate].}
+\end{figure}
+
+\textbf{Drivers.} Shuffling one feature at a time on the validation split (Figure~\ref{fig:importance}) shows that the ranking rests on four fields: product count, age, the active-member flag and country, followed by balance. Credit score, tenure, salary and card ownership contribute nothing measurable. These are associations in a static extract, not causes: a high product count, for example, may record a customer in the middle of closing accounts.
+
+\textbf{Subgroups.} Results by country, gender, age band and behavioural segment use a minimum of 100 test customers per cell; every cell meets it. ROC-AUC lies between 0.80 and 0.96 in every group except customers under 30 (0.74), where churn is rare (6.7\%) and the model flags only 3\% of them. Flag rates follow base rates: 40\% of German customers are flagged against 19\% in France and Spain, and 31\% of women against 18\% of men. Country and gender are model inputs. Before any operational use, Risk and Compliance must decide whether those inputs are acceptable for a contact decision, and compare a model without them.
+
+\subsection{Status}
+
+\begin{table}[H]
+\centering
+\caption{Churn-prediction evidence ledger at report date.}
+\label{tab:churn-status}
+\small
+\begin{tabularx}{\textwidth}{P{0.29\textwidth}P{0.16\textwidth}Y}
+\toprule
+\textbf{Requirement} & \textbf{Status} & \textbf{Evidence}\\
+\midrule
+Static-label semantics & Complete & Source audit; no-horizon limitation stated wherever scores appear.\\
+Dummy/LR/RF/boosting comparison & Complete & 34 candidates, Table~\ref{tab:model-comparison}; \texttt{reports/classification/model\_comparison.csv}.\\
+Untouched test and leakage control & Complete & Train-only preprocessing in each pipeline; one test run after selection, Table~\ref{tab:test-evaluation}.\\
+Calibration and operating threshold & Complete for ranking & Brier score and calibration plot; threshold from validation F1 plus contact-capacity points. Economic threshold blocked by missing cost and margin data.\\
+Subgroup review & Complete & Country, gender, age band and segment, minimum 100 rows per cell; fairness decision on country and gender still open.\\
+Online/offline parity & Complete & Same versioned bundle in the pipeline, API, dashboard and monitoring (Section~\ref{sec:mlops}).\\
+\bottomrule
+\end{tabularx}
+\end{table}
