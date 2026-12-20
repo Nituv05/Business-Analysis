@@ -49,7 +49,12 @@ CHURN_ARTIFACT_DIR=deploy/artifacts streamlit run app/streamlit_app.py
 - Dashboard: http://localhost:8501
 - `CHURN_API_URL` points the dashboard to the API.
 
-Hosting: see [Deployment](docs/backbone/DEPLOY.md) (Docker image plus Render blueprint). Live links: _add after the Render deploy_.
+Hosting: see [Deployment](docs/backbone/DEPLOY.md) (Docker image plus Render blueprint).
+
+Live links (Render free plan; the first request after 15 idle minutes takes about a minute):
+
+- Dashboard: https://bank-churn-dashboard-uswx.onrender.com
+- API: https://bank-churn-api-6hi8.onrender.com (`/health`, `POST /predict`, interactive docs at `/docs`)
 
 ## Current results (validation split, real data)
 

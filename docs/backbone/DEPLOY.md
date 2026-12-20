@@ -12,6 +12,8 @@ Raw data is not included. Dependency versions are pinned in `deploy/constraints.
 
 ## Render (free plan), about 15 minutes
 
+Live since 2026-12-21: dashboard https://bank-churn-dashboard-uswx.onrender.com, API https://bank-churn-api-6hi8.onrender.com.
+
 1. Sign in at render.com with GitHub. Choose **New → Blueprint**, select `Nituv05/Business-Analysis` on branch `main`, and apply. `render.yaml` creates two web services: `bank-churn-api` and `bank-churn-dashboard`.
 2. When `bank-churn-api` is live, open `https://<api>.onrender.com/health`. It should show `"mode": "real"` and both model versions.
 3. In `bank-churn-dashboard` → **Environment**, set `CHURN_API_URL=https://<api>.onrender.com` (no trailing slash), save, and redeploy.
