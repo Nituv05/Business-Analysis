@@ -1,0 +1,357 @@
+{
+  "n": 10000,
+  "exploratory": true,
+  "caution": "groupings were chosen after data review; BH corrects these ten tests only; no causation",
+  "tests": [
+    {
+      "feature": "products",
+      "chi2": 1503.6293615070408,
+      "df": 3,
+      "p": 0.0,
+      "cramers_v": 0.38776660009689345,
+      "minimum_expected": 12.222,
+      "fdr_bh_p": 0.0,
+      "fdr_significant": true
+    },
+    {
+      "feature": "member_flag",
+      "chi2": 243.76039250232145,
+      "df": 1,
+      "p": 5.953852540364001e-55,
+      "cramers_v": 0.15612827818890512,
+      "minimum_expected": 987.7413,
+      "fdr_bh_p": 1.4884631350910002e-54,
+      "fdr_significant": true
+    },
+    {
+      "feature": "country",
+      "chi2": 301.25533682434536,
+      "df": 2,
+      "p": 3.8303176053541544e-66,
+      "cramers_v": 0.17356708697916934,
+      "minimum_expected": 504.5649,
+      "fdr_bh_p": 1.2767725351180515e-65,
+      "fdr_significant": true
+    },
+    {
+      "feature": "card",
+      "chi2": 0.5094769780392745,
+      "df": 1,
+      "p": 0.475365355970654,
+      "cramers_v": 0.007137765603039053,
+      "minimum_expected": 599.8965,
+      "fdr_bh_p": 0.475365355970654,
+      "fdr_significant": false
+    },
+    {
+      "feature": "gender",
+      "chi2": 113.44910030392086,
+      "df": 1,
+      "p": 1.7204149874840846e-26,
+      "cramers_v": 0.10651248767347464,
+      "minimum_expected": 925.4091,
+      "fdr_bh_p": 2.8673583124734745e-26,
+      "fdr_significant": true
+    },
+    {
+      "feature": "age_band",
+      "chi2": 1282.6743860597269,
+      "df": 4,
+      "p": 1.899149254465315e-276,
+      "cramers_v": 0.35814443818936054,
+      "minimum_expected": 107.1462,
+      "fdr_bh_p": 9.495746272326574e-276,
+      "fdr_significant": true
+    },
+    {
+      "feature": "tenure",
+      "chi2": 2.588652337627872,
+      "df": 2,
+      "p": 0.27408248744965014,
+      "cramers_v": 0.016089289411368893,
+      "minimum_expected": 508.4352,
+      "fdr_bh_p": 0.34260310931206267,
+      "fdr_significant": false
+    },
+    {
+      "feature": "balance_zero",
+      "chi2": 149.71302056498087,
+      "df": 1,
+      "p": 2.003027880378192e-34,
+      "cramers_v": 0.1223572721847708,
+      "minimum_expected": 736.7829,
+      "fdr_bh_p": 4.006055760756384e-34,
+      "fdr_significant": true
+    },
+    {
+      "feature": "credit_score_band",
+      "chi2": 8.648396007382205,
+      "df": 3,
+      "p": 0.03435002368974504,
+      "cramers_v": 0.029408155344023544,
+      "minimum_expected": 382.7523,
+      "fdr_bh_p": 0.049071462413921484,
+      "fdr_significant": true
+    },
+    {
+      "feature": "salary_quartile",
+      "chi2": 2.9906358143527214,
+      "df": 3,
+      "p": 0.3930712039654417,
+      "cramers_v": 0.01729345487273356,
+      "minimum_expected": 509.25,
+      "fdr_bh_p": 0.43674578218382415,
+      "fdr_significant": false
+    }
+  ],
+  "profiles": [
+    {
+      "feature": "products",
+      "category": "1",
+      "n": 5084,
+      "churned": 1409,
+      "rate": 0.27714398111723054,
+      "share_all_churn": 0.6917034855179185
+    },
+    {
+      "feature": "products",
+      "category": "2",
+      "n": 4590,
+      "churned": 348,
+      "rate": 0.07581699346405228,
+      "share_all_churn": 0.17083946980854198
+    },
+    {
+      "feature": "products",
+      "category": "3",
+      "n": 266,
+      "churned": 220,
+      "rate": 0.8270676691729323,
+      "share_all_churn": 0.10800196367206677
+    },
+    {
+      "feature": "products",
+      "category": "4",
+      "n": 60,
+      "churned": 60,
+      "rate": 1.0,
+      "share_all_churn": 0.029455081001472753
+    },
+    {
+      "feature": "member_flag",
+      "category": "0",
+      "n": 4849,
+      "churned": 1302,
+      "rate": 0.26850897092183956,
+      "share_all_churn": 0.6391752577319587
+    },
+    {
+      "feature": "member_flag",
+      "category": "1",
+      "n": 5151,
+      "churned": 735,
+      "rate": 0.14269073966220153,
+      "share_all_churn": 0.36082474226804123
+    },
+    {
+      "feature": "country",
+      "category": "France",
+      "n": 5014,
+      "churned": 810,
+      "rate": 0.16154766653370561,
+      "share_all_churn": 0.39764359351988215
+    },
+    {
+      "feature": "country",
+      "category": "Germany",
+      "n": 2509,
+      "churned": 814,
+      "rate": 0.32443204463929853,
+      "share_all_churn": 0.39960726558664705
+    },
+    {
+      "feature": "country",
+      "category": "Spain",
+      "n": 2477,
+      "churned": 413,
+      "rate": 0.1667339523617279,
+      "share_all_churn": 0.2027491408934708
+    },
+    {
+      "feature": "card",
+      "category": "0",
+      "n": 2945,
+      "churned": 613,
+      "rate": 0.20814940577249574,
+      "share_all_churn": 0.3009327442317133
+    },
+    {
+      "feature": "card",
+      "category": "1",
+      "n": 7055,
+      "churned": 1424,
+      "rate": 0.20184266477675408,
+      "share_all_churn": 0.6990672557682867
+    },
+    {
+      "feature": "gender",
+      "category": "Female",
+      "n": 4543,
+      "churned": 1139,
+      "rate": 0.2507153863086066,
+      "share_all_churn": 0.5591556210112911
+    },
+    {
+      "feature": "gender",
+      "category": "Male",
+      "n": 5457,
+      "churned": 898,
+      "rate": 0.16455928165658787,
+      "share_all_churn": 0.4408443789887089
+    },
+    {
+      "feature": "age_band",
+      "category": "<30",
+      "n": 1641,
+      "churned": 124,
+      "rate": 0.07556368068251067,
+      "share_all_churn": 0.06087383406971036
+    },
+    {
+      "feature": "age_band",
+      "category": "30-39",
+      "n": 4346,
+      "churned": 473,
+      "rate": 0.10883571099861943,
+      "share_all_churn": 0.23220422189494355
+    },
+    {
+      "feature": "age_band",
+      "category": "40-49",
+      "n": 2618,
+      "churned": 806,
+      "rate": 0.30786860198624905,
+      "share_all_churn": 0.3956799214531173
+    },
+    {
+      "feature": "age_band",
+      "category": "50-59",
+      "n": 869,
+      "churned": 487,
+      "rate": 0.5604142692750288,
+      "share_all_churn": 0.23907707412862053
+    },
+    {
+      "feature": "age_band",
+      "category": "60+",
+      "n": 526,
+      "churned": 147,
+      "rate": 0.279467680608365,
+      "share_all_churn": 0.07216494845360824
+    },
+    {
+      "feature": "tenure",
+      "category": "0-2",
+      "n": 2496,
+      "churned": 528,
+      "rate": 0.21153846153846154,
+      "share_all_churn": 0.25920471281296026
+    },
+    {
+      "feature": "tenure",
+      "category": "3-5",
+      "n": 3010,
+      "churned": 625,
+      "rate": 0.20764119601328904,
+      "share_all_churn": 0.3068237604320079
+    },
+    {
+      "feature": "tenure",
+      "category": "6-10",
+      "n": 4494,
+      "churned": 884,
+      "rate": 0.19670672007120604,
+      "share_all_churn": 0.4339715267550319
+    },
+    {
+      "feature": "balance_zero",
+      "category": "positive",
+      "n": 6383,
+      "churned": 1537,
+      "rate": 0.2407958640137866,
+      "share_all_churn": 0.7545409916543937
+    },
+    {
+      "feature": "balance_zero",
+      "category": "zero",
+      "n": 3617,
+      "churned": 500,
+      "rate": 0.13823610727121924,
+      "share_all_churn": 0.24545900834560627
+    },
+    {
+      "feature": "credit_score_band",
+      "category": "<=579",
+      "n": 2362,
+      "churned": 520,
+      "rate": 0.2201524132091448,
+      "share_all_churn": 0.2552773686794305
+    },
+    {
+      "feature": "credit_score_band",
+      "category": "580-669",
+      "n": 3331,
+      "churned": 685,
+      "rate": 0.20564395076553588,
+      "share_all_churn": 0.33627884143348064
+    },
+    {
+      "feature": "credit_score_band",
+      "category": "670-739",
+      "n": 2428,
+      "churned": 452,
+      "rate": 0.18616144975288304,
+      "share_all_churn": 0.22189494354442807
+    },
+    {
+      "feature": "credit_score_band",
+      "category": "740+",
+      "n": 1879,
+      "churned": 380,
+      "rate": 0.20223523150612027,
+      "share_all_churn": 0.18654884634266078
+    },
+    {
+      "feature": "salary_quartile",
+      "category": "Q1",
+      "n": 2500,
+      "churned": 500,
+      "rate": 0.2,
+      "share_all_churn": 0.24545900834560627
+    },
+    {
+      "feature": "salary_quartile",
+      "category": "Q2",
+      "n": 2500,
+      "churned": 495,
+      "rate": 0.198,
+      "share_all_churn": 0.24300441826215022
+    },
+    {
+      "feature": "salary_quartile",
+      "category": "Q3",
+      "n": 2500,
+      "churned": 503,
+      "rate": 0.2012,
+      "share_all_churn": 0.24693176239567993
+    },
+    {
+      "feature": "salary_quartile",
+      "category": "Q4",
+      "n": 2500,
+      "churned": 539,
+      "rate": 0.2156,
+      "share_all_churn": 0.2646048109965636
+    }
+  ]
+}

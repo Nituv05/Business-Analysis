@@ -358,9 +358,7 @@
 \tableofcontents
 \clearpage
 \listoffigures
-\clearpage
 \listoftables
-\clearpage
 \section*{List of abbreviations}
 \begin{longtable}{p{0.20\textwidth}p{0.70\textwidth}}
 A/B & Randomized comparison of a treatment arm against a control or alternative arm\\
@@ -378,7 +376,6 @@ PR-AUC & Area under the precision--recall curve\\
 ROC-AUC & Area under the receiver operating characteristic curve\\
 SLA & Service Level Agreement\\
 \end{longtable}
-\clearpage
 
 % ==================================================
 % REPORT BODY
@@ -414,6 +411,11 @@ The immediate business problem is the size and concentration of customer exit. B
 This pattern creates a management problem. A single retention message cannot address a customer whose relationship has weakened, a customer facing an unresolved service issue, and a customer who needs clearer product value. Nor can CRM allocate capacity solely on the basis of a portfolio average. Bank X needs a common decision process that determines which customers merit attention, what type of intervention fits the relationship, which channel and team should deliver it, and how much the bank should be willing to spend. That process must also prevent unsuitable contact, including promotional outreach to customers who require service recovery or who should be suppressed from contact.
 
 The business requirement is therefore a customer-intelligence and retention-decision system for Bank X. It must translate the portfolio into actionable customer groups, rank eligible customers by retention priority, and connect each priority to a specific intervention, owner, channel, and cost boundary. Executives need a clear view of where churn is concentrated and where investment should be directed. CRM needs a governed contact queue. Product and Operations need evidence on the journeys most likely to require improvement. Finance needs a transparent basis for evaluating the cost of intervention against the value of retaining a customer. The case asks Bank X to decide where to intervene first, how to intervene, and how to demonstrate that the chosen action improves retention.
+
+\paragraph*{Decision brief and baseline.}
+The immediate decision is where to investigate first, not whom to contact automatically. The observed extract contains 2,037 historical exits among 10,000 customers; it does not establish an annual churn rate or a future-quarter baseline. Among recorded inactive members, 1,302 of 4,849 exited, versus 735 of 5,151 active members: a descriptive difference of 12.58 percentage points. This contrast is a reason to investigate relationship activity and data timing, not proof that inactivity caused exit. One-product and two-product customers likewise differ by 20.13 percentage points, but product count may reflect the exit process itself. Neither contrast justifies a treatment without checking when each field was recorded.
+
+The decision owner is a retention lead working with Care, Product, Analytics, Risk, and Finance. The first deliverable is an audited description of eligible customers and service issues; the later decision is whether a consented, adequately powered pilot improves a defined outcome at an acceptable cost. The classifier is evaluated against historical labels; prospective validation and measured intervention effects remain future work.
 
 \input{approach_section}
 
@@ -458,6 +460,9 @@ The preparation pipeline is versioned as \texttt{kaggle-static-preprocess-v1}. I
 
 The source provides a cross-sectional customer profile rather than a transaction ledger. It contains no timestamps for observation, scoring, or outcome windows, and it contains no campaign assignment, contact preference, service-case, transaction, or realised contribution record. Those data requirements shape the synthetic behavioural design and the later retention-measurement plan. The source currency for balance and estimated salary is unspecified, so both are treated as profile variables rather than contribution or customer-lifetime-value measures.
 
+\paragraph*{Interpretation and leakage boundary.}
+The quality checks establish completeness and key integrity in the retained extract; they do not establish representativeness, correctness of every value, or whether a field was available before exit. In particular, the meaning and timing of \texttt{active\_member} are not documented well enough to treat it as a pre-exit signal. A future classifier must verify field availability at the proposed scoring date, document exclusions and compare a source-only baseline against any simulated-feature model. No random split can repair an unknown observation window.
+
 \begin{table}[H]
 \centering
 \caption{Static source contract and handling [\observed].}
@@ -500,7 +505,7 @@ The resulting tables model a minimal customer-event architecture: customer-month
 \texttt{service\_case} & simulated case & Simulated open/resolved lifecycle and category; \synthetic.\\
 \texttt{feature\_snapshot} & customer $\times$ cutoff & Features computed using months at or before cutoff; \synthetic.\\
 \texttt{segment\_assignment} & customer $\times$ segment version & Label-free behavioural grouping; \synthetic.\\
-\texttt{risk\_prediction} & customer $\times$ model version & Planned only; no trained artifact exists yet.\\
+\texttt{risk\_prediction} & customer $\times$ model version & Prototype historical-label score; no validated future churn probability.\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -509,7 +514,7 @@ The extension supports method development and interface testing, not discovery o
 
 \subsection{Data quality and cleaning}
 
-The static base is already clean: 10,000 rows read and retained, no duplicate IDs, no nulls and no out-of-range values (Table~\ref{tab:static-contract}). The v3 generator also emits tables that pass every validation rule. A real bank feed is rarely this tidy, so the cleaning logic would otherwise go untested. To rehearse it, the pipeline corrupts a copy of the v3 tables with seeded, \synthetic{} defects of the kind bank feeds typically carry, then cleans them with documented rules (\texttt{python -m churn\_capstone.data\_quality\_v3}). The defects cover five groups:
+The static base is already clean: 10,000 rows read and retained, no duplicate IDs, no nulls and no out-of-range values (Table~\ref{tab:static-contract}). The v3 generator also emits tables that pass every validation rule. To rehearse cleaning, the pipeline introduces controlled \synthetic{} defects into a copy of those tables and then applies documented rules. The defects cover five groups:
 
 \begin{itemize}
 \item \textbf{Structure:} batches delivered twice, CRM cases exported twice, late rows for month 0 or 7, and events for customers with no profile.
@@ -527,6 +532,8 @@ Structural, format and sign errors are recovered exactly. Imputed values (missin
 
 \input{eda_section}
 
+\input{decision_evidence}
+
 \subsection{Analytical design}
 
 The workflow deliberately separates descriptive analysis, segmentation, prediction, and treatment measurement. First, static fields support a source audit and historical cohort descriptions. Second, simulation produces event facts and cutoff-safe behavioural features. Third, clustering is fit without the churn label, IDs, gender, or country. Only after assignment is frozen is the historical static label joined for a descriptive cross-tab. Fourth, the classification pipeline uses train-only transformations, an untouched test split, calibration, subgroup diagnostics, and capacity-based operating points (Section~\ref{sec:churn-prediction}). Finally, treatment performance is measured by a future randomized pilot, not imputed from a churn score.
@@ -543,6 +550,9 @@ The completed customer-analysis module asks a narrow, decision-relevant question
 Nine behaviour-only features enter the baseline: six-month transaction count and amount, app-active days, failed payments, simulated inbound flow and number of inflow months, cash-withdrawal share, an inflow trend ratio, and unresolved-case share. Positive skewed counts and amounts are transformed with \texttt{log1p}; the feature matrix is standardized before K-Means. The churn label is absent from the generator, feature construction, and cluster fitting. Segment IDs are then made interpretable by labelling the group with higher mean app-active days as \texttt{segment\_high\_digital}; this is a neutral behavioural description, not a value judgement.
 
 The V3 baseline produces a silhouette value of 0.384. Across five full generator-plus-clustering runs with seeds 11, 23, 37, 53, and 71, the high-digital segment share lies between 52.17\% and 52.43\%; adjusted Rand index relative to seed 11 ranges from 0.922 to 0.928 for the other four runs. These diagnostics show that this particular simulated construction gives a repeatable two-group split. They do not prove that two true customer personas exist at a real bank. The current V3 artifact also lacks a documented comparison across adjacent $k$ values and alternative clustering algorithms; therefore $k=2$ is a transparent operational baseline, not a final scientific optimum. That gap must be closed before a production-like segmentation gate can pass.
+
+\paragraph*{What the split adds and does not add.}
+The high-digital group is 98.0\% active members and the lower-digital group only 0.2\% active members. Because the generator uses that recorded flag, the apparent behavioural separation largely reproduces a source attribute embedded in the simulation; its strong stability is therefore not independent confirmation of new behavioural structure. The two groups are useful for rehearsing profiles, interfaces, and differentiated service hypotheses, but their historical churn contrast cannot establish that the simulated features add predictive or business value beyond the flag. A necessary next test is a pre-specified comparison against an active-member-only grouping, followed by validation using independently observed events and documented time windows.
 
 \begin{figure}[H]
 \centering
@@ -591,6 +601,8 @@ The observed-static cross-tab differs by 12.64 percentage points: the lower-digi
 \subsection{Concrete persona dossiers: Linh and Minh}
 
 To make the segment cards usable by CRM, Product, and Care, the project gives each behavioural pattern a synthetic persona handle. \textbf{Linh} and \textbf{Minh} are not customers, not representative individuals, and not customer records. Their names make the operating distinction memorable; every behavioural detail below remains a group-level \synthetic{} result, while the profile fields and historical label cross-tabs are \observed{}. Gender, recorded country, estimated salary, and balance are never used to choose a channel, offer, price, or eligibility.
+
+The personas are communication devices for alternative service hypotheses, not verified customer needs. Before any pilot, the team must replace simulated signals with actual task, case, consent, and outcome records; establish a common eligible population; and define the comparison and outcome in advance. Case resolution remains standard care for every customer who needs it and must never be withheld for randomisation.
 
 \subsubsection{Persona A --- Linh: regular digital self-service relationship}
 
@@ -642,8 +654,8 @@ Strength & The relationship still exists; an appropriate service or reactivation
 Weakness & The simulated routine is sparse and service-friction indicators are higher.\\
 Opportunity & Compare relationship repair against a narrowly scoped return-to-use journey.\\
 Threat & A promotion sent before a case is resolved can increase distrust, complaints, and opt-outs.\\
-Need to test & Is proactive service recovery more effective than a 14-day guided return to one useful action?\\
-Treatment comparison & Service Recovery versus Reactivation Coach, with no cash incentive in the first pilot.\\
+Need to test & After standard case resolution, does a closure follow-up outperform a 14-day guided return to one useful action?\\
+Treatment comparison & Post-resolution follow-up versus Reactivation Coach, with no cash incentive in the first pilot.\\
 Primary outcome & Incremental 90-day active-month rate and retention; leading indicators are SLA closure, re-open, app-active days, failed payment, opt-out, and complaint.\\
 Falsification & No positive lower 95\% CI for effect, policy breach, or deterioration in complaint, repeat-contact, or failed-payment guardrails.\\
 \bottomrule
@@ -659,7 +671,7 @@ The project also retains three static lenses for analysis planning. They are not
 \caption{Static customer lenses, historical-label cross-tabs [\observed].}
 \label{tab:static-lenses}
 \small
-\begin{tabularx}{\textwidth}{P{0.26\textwidth}P{0.21\textwidth}P{0.15\textwidth}P{0.18\textwidth}Y}
+\begin{tabularx}{\textwidth}{P{0.17\textwidth}P{0.18\textwidth}P{0.12\textwidth}P{0.15\textwidth}Y}
 \toprule
 \textbf{Lens} & \textbf{Group} & \textbf{Customers} & \textbf{Historical label rate} & \textbf{Proper decision use}\\
 \midrule
@@ -692,7 +704,7 @@ Evidence-based name & Customers with an established simulated digital routine & 
 Scale and historical-label overlay & 5,244 customers; 14.36\% static historical label rate & 4,756 customers; 27.00\% static historical label rate\\
 What distinguishes the group & Frequent app-active days, recurring inflow months, and higher transaction count in the simulation & Fewer app-active days and inflow months; more simulated failed payments and unresolved-case share\\
 Operational hypothesis to test & Routine tasks should be completed quickly, with contextual help when friction appears & Service recovery or a simple return-to-use journey may be more appropriate than promotion\\
-Proposed comparison & Digital Concierge versus opt-in Value Review & Service Recovery versus a 14-day Reactivation Coach\\
+Proposed comparison & Digital Concierge versus opt-in Value Review & Post-resolution follow-up versus a 14-day Reactivation Coach\\
 Primary future outcome & 90-day retention, with task completion and repeat support contact as leading indicators & 90-day active-month rate, then retention, with case closure and failed payments as leading indicators\\
 Suppression and guardrails & No outreach without consent and within contact cap; pause for complaint/opt-out breach & An unresolved service case routes to care, never marketing; consent breach is an immediate stop\\
 What would falsify the card & Stable feature separation disappears with revised generator/real events, or the treatment fails to improve outcome without harms & Same; additionally, service recovery fails to improve closure/re-open or active-month outcome versus control\\
@@ -704,7 +716,7 @@ What would falsify the card & Stable feature separation disappears with revised 
 
 The decision cube in Figure~\ref{fig:cube} combines behavioural segment with the recorded active-member lens, a simulated service-routing rule, and a simulated inbound-cash-flow scenario. It is deliberately not called a value tier. The value-scenario field is formed from tertiles of simulated inbound flow and supports capacity rehearsal only. It must not determine a price, incentive, or contact priority. The label \emph{eligible for experiment} in this artifact means no unresolved simulated case; actual consent, contact frequency, suitability, and CRM capacity are not available and must be checked before any real eligibility list is created.
 
-Two protocol templates make the measurement requirement concrete. Pilot P1 compares Service Recovery with a Reactivation Coach within the lower-digital segment, using a planning baseline of 0.50 for 90-day active-month rate and a 3-point minimum detectable effect. Under the stored assumptions ($\alpha=0.05$, power $=0.80$), it requires 4,360 customers per arm. Pilot P2 compares Digital Concierge with Value Review in the high-digital segment, using a planning baseline of 0.85 for 90-day retention and a 2-point minimum detectable effect; it requires 4,920 customers per arm. These are design calculations, not observed uplift. They show that a small pilot seeking a subtle effect is underpowered and should not be approved merely because it is easy to launch.
+Two protocol templates make the measurement requirement concrete. Pilot P1 compares a post-resolution follow-up with a Reactivation Coach among eligible lower-digital customers with a recently resolved case, using a provisional baseline of 0.50 for 90-day active-month rate and a 3-point minimum detectable effect. Under the stored assumptions ($\alpha=0.05$, power $=0.80$), it requires 4,360 customers per arm. Pilot P2 compares Digital Concierge with Value Review in the high-digital segment, using a planning baseline of 0.85 for 90-day retention and a 2-point minimum detectable effect; it requires 4,920 customers per arm. These are design calculations, not observed uplift. Both required sample sizes exceed the corresponding total segment sizes even before eligibility screening; neither pilot is feasible in this extract at the assumed effect size. The post-resolution cohort is smaller still. Revise the population, duration or detectable effect and recalculate before seeking approval.
 
 \begin{figure}[H]
 \centering
@@ -732,11 +744,11 @@ The generator places synthetic transaction dates roughly uniformly around days 1
 \endhead
 \bottomrule
 \endfoot
-P1 Recovery & Day 0 & Review case, contact history, and consent; confirm route. & Care Operations & Routing confirmation within four working hours.\\
-P1 Recovery & Day 1 & Contact through the consented channel; name the issue owner and next update. & Care agent & Log attempt, result, time, and channel.\\
-P1 Recovery & Days 1--3 & Resolve or escalate according to case category and severity. & Operations & High severity escalates immediately; case has a daily status.\\
-P1 Recovery & Days 3--7 & Confirm closure and ask whether the issue was resolved. & Care agent & Log closure, re-open, and satisfaction prompt.\\
-P1 Recovery & Day 14 & Apply cooling period; only then re-check eligibility for another journey. & CRM & No promotion until closure is confirmed.\\
+P1 Follow-up & Before assignment & Complete standard case resolution for all candidates. & Care Operations & Open cases are excluded from both arms and receive normal care.\\
+P1 Follow-up & Day 0 & Verify documented closure, consent, contact history, and eligibility. & CRM + Care & Randomise only after closure; log the assignment.\\
+P1 Follow-up & Day 1 & Ask through a consented channel whether the resolved issue remains fixed. & Care agent & Log delivery and response; do not promote products.\\
+P1 Follow-up & Days 1--7 & Route any reported recurrence to normal Care. & Operations & Stop the journey if a case reopens.\\
+P1 Follow-up & Day 14 & Close the follow-up and record completion. & Analytics & Log re-open, opt-out, and complaint.\\
 \midrule
 P1 Coach & Day 0 & Select one simple task: view transactions, transfer money, or pay a bill. & Digital Product & Do not infer need or use balance/salary as a trigger.\\
 P1 Coach & Day 1 & Deliver one in-app or consented-email instruction. & CRM & One message only; no cash incentive.\\
@@ -848,7 +860,7 @@ Before the project can make a real customer insight or operational claim, the ba
 
 \subsection{Customer-analysis conclusion}
 
-The completed analysis supports one carefully bounded conclusion: the V3 simulation generates two large, stable behavioural patterns that are associated with materially different historical-label rates after clustering. This is enough to structure service hypotheses and a measurement plan. It is not enough to deploy a churn model, send a campaign, claim a return on investment, or assert that any pattern explains why customers leave. The highest-value next step is not another persona name; it is obtaining governed behavioural and outcome data, then testing whether the proposed treatments improve a real outcome relative to control.
+The V3 simulation generates two large behavioural patterns associated with different historical-label rates after clustering. This can structure hypotheses and a measurement plan. The model is available as a prototype, but neither the simulated segments nor the static-label evaluation justify production targeting, a return-on-investment claim or a causal explanation of exit. The next step is governed behavioural and outcome data followed by validation and a controlled comparison.
 
 \input{prediction_section}
 
@@ -857,6 +869,12 @@ The completed analysis supports one carefully bounded conclusion: the V3 simulat
 \section{Business recommendations and implementation roadmap}
 
 \subsection{Recommendation now}
+
+\paragraph*{Decision and priority.} The executive decision requested is approval for a data and service-discovery phase, not a portfolio-wide retention campaign. Priority one is a timing and leakage audit of the churn label, active-member flag and product count; Analytics and Data jointly own a dated field inventory and an independently reviewed analysis. Priority two is service discovery: Care samples resolved and unresolved cases alongside interviews with retained and exited customers, while Product maps the task journey. Priority three is market investigation, led by the relevant business owners with comparable pricing and channel definitions. None of these hypotheses should receive intervention funding merely because its descriptive rate is high.
+
+\paragraph*{From signal to action.} Once real events and policy controls exist, the API may supply a score and a separately validated relationship description to a staff workbench. A score creates a review candidate, not an automatic offer: check consent, contact limits and data freshness; send an open service issue to normal Care; then let an accountable owner select a relevant, permitted next action. Product monitors task completion and recurrence, Care monitors closure and reopening, and CRM monitors delivery and opt-out. Risk reviews subgroup exposure and suppressions; Analytics monitors score distribution, data quality, drift and later outcome performance. A monitoring alert triggers investigation and an accountable decision, not automatic retraining or customer contact.
+
+\paragraph*{Investment gate.} Finance and Analytics should predefine incremental value as the treatment-minus-control difference in retained contribution, less incremental intervention and service costs. Where contribution data are unavailable, report retention and cost separately rather than assigning a value to balance. A launch requires a feasible sample and agreed minimum detectable effect, a dated outcome, a randomized comparison, capacity and written guardrails. At the existing planning assumptions, both proposed experiments require more customers than the respective segments contain; the recently resolved-case cohort is smaller still. The decision is therefore to redesign the population, period or detectable effect and repeat the power calculation before authorisation. A failed guardrail, inadequate sample or missing consent blocks the pilot; scale requires an approved effect and cost criterion plus operational readiness.
 
 Do not launch an incentive campaign or claim churn reduction from the present prototype. Instead, approve a controlled preparation phase. First, obtain a source licence record and real event definitions for qualifying transaction, app activity, service case, consent, contact cap, and relationship exit. Second, have Finance define contribution, costs, and a bounded break-even scenario. Third, have CRM and Risk approve suppressions and a pilot protocol. The classifier is already trained and evaluated (Section~\ref{sec:churn-prediction}): contacting the top 10\% of scores reaches about 40\% of historical leavers. Before it drives any contact, the pilot must show that the chosen treatment changes retention for those customers relative to a control group.
 
@@ -921,3 +939,4 @@ Table~\ref{tab:source-data-dictionary} documents the static source fields used i
 \bibliography{references}
 
 \end{document}
+
