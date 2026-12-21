@@ -54,7 +54,7 @@
 \brokenpenalty=10000
 \setcounter{tocdepth}{1}
 \setlength{\parindent}{1em}
-\usepackage[round]{natbib}
+\usepackage[numbers,square,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 \usepackage[capitalize,noabbrev]{cleveref}
 \renewcommand{\bibname}{References}
@@ -187,11 +187,10 @@ Nguyen Duc Dung & Student ID: 202416681 \\
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-Banks lose income when customers leave, and a retention team can contact only a limited number of customers. This project answers a practical question for a digital bank: \emph{which customers are most likely to leave, what do they have in common, and what should the bank do next?} We use a public dataset of 10,000 bank customers in France, Germany and Spain, of whom 20.4\% left the bank, and add six months of simulated app, transaction and service activity.
+\noindent Retention teams can contact only a fraction of their customers, so a bank must decide whom to review first and what to offer them. We study this problem on the public Kaggle \emph{Bank Customer Churn} dataset (10,000 customers in France, Germany and Spain; 20.4\% churn), extended with six months of simulated transaction, app and service activity. Following CRISP-DM, we audit data quality, explore churn drivers, segment customers by behaviour and rank churn risk. Churn concentrates in Germany (32.4\%), among single-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means yields two stable behavioural segments (adjusted Rand index $\geq 0.92$ across seeds) with churn rates of 14.4\% and 27.0\%. Among 34 candidate models, histogram gradient boosting performs best, with a test ROC-AUC of 0.867 and PR-AUC of 0.698; contacting the top-scored 10\% of customers captures 40\% of churners, a fourfold lift over random contact. The model is deployed through an API and a staff dashboard with drift monitoring. Because the label is undated and the behaviour simulated, the scores identify customers who resemble past churners rather than forecast when churn will occur; we therefore recommend dated data collection and a randomised pilot before any large-scale retention campaign.
 
-The work follows the CRISP-DM process in four steps. First, we checked data quality and explored where customers leave: churn is highest in Germany (32\%), among customers with only one product (28\%), among inactive customers (27\%) and among customers aged 51--55 (58\%). Second, we grouped customers by how they use the bank and found two groups: regular digital users, of whom 14\% left, and customers with little digital activity, of whom 27\% left. Third, we compared 34 prediction models and selected a gradient-boosting model. On customers the model had never seen, contacting the 10\% of customers with the highest scores would reach 40\% of all leavers, four times as many as contacting customers at random. Fourth, we made the model usable through a staff dashboard and an API that check incoming data for drift.
-
-The dataset has no dates and the activity data is simulated, so the model identifies customers who resemble past leavers; it cannot say when a customer will leave or prove why. We therefore recommend that the bank first collect dated customer and service data, and then test retention actions in a small controlled pilot before running any large campaign.
+\medskip
+\noindent\textbf{Keywords:} customer churn, customer segmentation, gradient boosting, CRISP-DM, digital banking.
 
 \tableofcontents
 
@@ -214,10 +213,10 @@ Bank X is the pseudonymous digital retail bank used for this case. Its portfolio
 \section{Objectives}
 The project has four objectives:
 \begin{enumerate}
-  \item Check the quality of the data and describe where churn is concentrated (\cref{ch:approach,ch:eda}).
-  \item Group customers by how they use the bank, without using the churn label (\cref{ch:segmentation}).
-  \item Build and evaluate a model that ranks customers by churn risk, so that a retention team with limited capacity knows whom to review first (\cref{ch:prediction}).
-  \item Make the results usable: a dashboard and an API for staff, and a plan for testing retention actions (\cref{ch:deployment,ch:recommendations}).
+  \item Check the quality of the data and describe where churn is concentrated.
+  \item Group customers by how they use the bank, without using the churn label.
+  \item Build and evaluate a model that ranks customers by churn risk, so that a retention team with limited capacity knows whom to review first.
+  \item Make the results usable: a dashboard and an API for staff, and a plan for testing retention actions.
 \end{enumerate}
 
 \section{Scope}
@@ -234,19 +233,19 @@ The project follows CRISP-DM (\cref{tab:crispdm}). The phases were iterated rath
 
 \begin{table}[!htbp]
 \centering
-\caption{CRISP-DM phases, outputs and report chapters.}
+\caption{CRISP-DM phases and project outputs.}
 \label{tab:crispdm}
 \small
-\begin{tabularx}{\textwidth}{P{0.20\textwidth}Y P{0.14\textwidth}}
+\begin{tabularx}{\textwidth}{P{0.22\textwidth}Y}
 \toprule
-\textbf{Phase} & \textbf{What the project produced} & \textbf{Where}\\
+\textbf{Phase} & \textbf{What the project produced}\\
 \midrule
-Business understanding & Decision question, KPI tree, success criteria & \cref{ch:intro,ch:approach}\\
-Data understanding & Source audit; seven-step EDA with a finding log & \cref{ch:eda}\\
-Data preparation & Preprocessing contract, synthetic behaviour layer, data-quality audit and cleaning rules, 24-column feature table, frozen split & \cref{ch:approach}\\
-Modelling & Behavioural segmentation (K-Means, $k=2$); 34 churn classifier candidates & \cref{ch:segmentation,ch:prediction}\\
-Evaluation & Locked test, contact-capacity lift, calibration, subgroups; segment stability & \cref{ch:segmentation,ch:prediction}\\
-Deployment & Versioned model bundles, API, dashboard, drift monitoring, retraining policy & \cref{ch:deployment}\\
+Business understanding & Decision question, KPI tree, success criteria\\
+Data understanding & Source audit; seven-step EDA with a finding log\\
+Data preparation & Preprocessing contract, synthetic behaviour layer, data-quality audit and cleaning rules, 24-column feature table, frozen split\\
+Modelling & Behavioural segmentation (K-Means, $k=2$); 34 churn classifier candidates\\
+Evaluation & Locked test, contact-capacity lift, calibration, subgroups; segment stability\\
+Deployment & Versioned model bundles, API, dashboard, drift monitoring, retraining policy\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -327,7 +326,7 @@ The exploration follows a seven-step workflow, from framing questions to a findi
 \label{fig:eda-age}
 \end{figure}
 
-Churn follows an inverted U in age (\cref{fig:eda-age}): 7--9\% up to 35, a peak of 58\% at 51--55 and below 10\% after 70. Age is the strongest single field (ROC-AUC 0.73 on its own), but its linear correlation with churn is only 0.29, which is why a linear model under-ranks the middle-aged peak (\cref{ch:prediction}). Age is described and reviewed for fairness; it is not a cause or a treatment rule.
+Churn follows an inverted U in age (\cref{fig:eda-age}): 7--9\% up to 35, a peak of 58\% at 51--55 and below 10\% after 70. Age is the strongest single field (ROC-AUC 0.73 on its own), but its linear correlation with churn is only 0.29, which is why a linear model under-ranks the middle-aged peak. Age is described and reviewed for fairness; it is not a cause or a treatment rule.
 
 \section{Interactions, Confounding and Counterevidence}
 \begin{figure}[!htbp]
@@ -587,7 +586,7 @@ The project delivers a reproducible, auditable retention prototype for Bank X. C
 
 \clearpage
 \addcontentsline{toc}{chapter}{References}
-\bibliographystyle{plainnat}
+\bibliographystyle{unsrtnat}
 \bibliography{refs}
 
 \end{document}
