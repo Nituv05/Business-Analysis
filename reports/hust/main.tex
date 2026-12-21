@@ -574,16 +574,6 @@ Post-pilot & Executive sponsor & Stop, iterate, or scale based on incremental ou
 \section{Conclusion}
 The project delivers a reproducible, auditable retention prototype for Bank X. Churn is concentrated in Germany, among one-product and inactive customers and in the 46--60 age range, and product depth and activity compound. Two stable behavioural segments describe how customers use the bank, although they largely reproduce the active-member flag. A gradient-boosting classifier on profile fields ranks historical leavers well (test ROC-AUC 0.867; the top 10\% of scores reaches 40\% of leavers at a lift of 4.0) and is served through a validated API and dashboard with drift monitoring. Because the label is static and the behaviour simulated, the correct status is a prototype: the next steps are dated outcome data, a leakage and fairness review of the inputs, and an adequately powered randomised pilot before any scaled retention action.
 
-\chapter*{Team Contributions}
-\addcontentsline{toc}{chapter}{Team Contributions}
-\begin{itemize}
-  \item \textbf{Vu Thuong Tin} (20230091): project lead and MLOps; pipeline integration, model packaging and validation, API, dashboard, monitoring, deployment and continuous integration.
-  \item \textbf{Nguyen Duc Dung} (202416681): synthetic behaviour generator, behavioural segmentation, persona dossiers and pilot playbook.
-  \item \textbf{Nguyen Le Duc Anh} (20235472): churn classification, model comparison and evaluation.
-  \item \textbf{Tran Quang Huy} (202416706): data engineering; data-quality audit, cleaning pipeline and data dictionary.
-  \item \textbf{Hoang Trong Tan} (202416751): data analysis; exploratory analysis and finding log, report and slides.
-\end{itemize}
-
 \clearpage
 \addcontentsline{toc}{chapter}{References}
 \bibliographystyle{unsrtnat}
