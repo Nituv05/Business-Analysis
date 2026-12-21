@@ -3,6 +3,13 @@
 
 The portfolio needs a diagnosis before the bank can choose a treatment. A useful first question is where the largest number of historical exits is concentrated. Customers with one product and a recorded inactive-member flag account for 924 of 2,037 exits (45.36\%), although they represent 2,521 of 10,000 customers (25.21\%). Their historical label rate is 36.65\%; the corresponding rates are 18.92\% for one-product active members, 9.89\% for two-product inactive members and 5.56\% for two-product active members. These four groups exclude customers with three or four products. The finding identifies an investigation cohort, not an eligible marketing list: neither the timing nor the definition of the flag is established.
 
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{../eda/interactions.png}
+\caption{Historical-label rates across product and member-flag combinations and across recorded country and gender. Cells show sample sizes; small three- and four-product cells require caution. Recorded gender is shown for fairness review, not treatment selection.}
+\label{fig:eda-interactions}
+\end{figure}
+
 \paragraph*{Sensitivity, not independent validation.} As an explicit composite descriptive feature, one-product/inactive has a 36.65\% historical label rate (924/2,521; Wilson 95\% interval 34.79--38.55\%), compared with 14.88\% among the other 7,479 records (1,113 exits; interval 14.09--15.71\%). The gap is 21.77 percentage points. Excluding German records gives 30.48\% versus 11.85\%, a gap of 18.64 points; restricting to positive balances gives 34.23\% versus 19.28\%, a gap of 14.94 points. An outcome-stratified random 70/30 split gives gaps of 22.35 and 20.41 points, respectively. The comparator changes when the population is restricted. These analyses check descriptive sensitivity within the same static sample: the cohort and comparisons were chosen after full-data exploration, so neither random subset is a clean external validation, and none establishes a causal effect. The composite describes recorded fields; it was not added to, or used to retrain, the deployed model.
 
 The one-versus-two-product difference remains in each country and active-member stratum. An exploratory Cochran--Mantel--Haenszel test across the six country-by-member strata gives $\chi^2(1)=634.38$, $p<0.001$ and a pooled odds ratio of 4.68 for one versus two products. This test excludes other product counts, controls only the chosen strata and was selected after inspecting the data. The pooled odds ratio assumes a common effect and must not be interpreted as the effect of adding a product. Selection, unmeasured customer characteristics and product counts recorded after exit remain competing explanations.
@@ -14,6 +21,13 @@ Counterevidence matters too. The churn-label rate is 20.18\% among customers wit
 \paragraph*{A marginal null can conceal different patterns.} Among inactive-member records the churn label is present for 942 of 3,448 cardholders (27.32\%) and 360 of 1,401 non-cardholders (25.70\%); among active-member records the corresponding figures are 482 of 3,607 (13.36\%) and 253 of 1,544 (16.39\%). An exploratory Wald comparison of the two stratum-specific log odds ratios yields $z=2.91$, two-sided $p=0.0036$, before adjustment for the many exploratory comparisons. The odds ratios are 1.09 and 0.79, respectively. This is a prompt to check heterogeneity on independently collected data, not evidence that a card changes churn or that the recorded flag preceded exit. It also shows why the overall non-significant card test cannot establish absence of subgroup differences. The strata, choice of comparison and test were selected after exploration.
 
 Geography and balance should not be treated as independent explanations. All 2,509 German records have a positive balance, while 2,418 French and 1,199 Spanish records have a zero balance. Even among positive-balance records, churn labels are 32.44\% in Germany, 18.22\% in France and 19.56\% in Spain. The comparison has no German zero-balance counterpart and does not control for other characteristics. Neither price, service quality, local competition nor customer intent is recorded, so these are questions for investigation rather than established explanations.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{../eda/balance_country_confound.png}
+\caption{Balance distribution and historical-label rates by country. The empty German zero-balance cell limits direct comparison.}
+\label{fig:eda-balance-country}
+\end{figure}
 
 Four explanations compete: a measurement or timing artefact; unresolved service friction; product or price mismatch; and market-specific conditions. A dated pre-exit snapshot and field dictionary can test the first. Service logs and interviews with both retained and exited customers can investigate the second and third; market-specific pricing and channel records can investigate the fourth. An intervention experiment can then estimate whether a chosen action improves a defined outcome. A statistically significant association, model importance or interview alone is insufficient to establish a root cause. The proposed order protects against selecting a plausible story merely because it fits the observed data.
 
