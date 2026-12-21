@@ -1,7 +1,7 @@
 \subsection{Exploratory analysis and finding log}
 \label{sec:eda}
 
-The exploration follows the seven-step workflow of course Section 3.2 and is reproduced by \texttt{notebooks/eda\_report.ipynb}. It starts from four questions taken from the KPI tree (Figure~\ref{fig:kpitree}): where churn is concentrated (Q1), whether the data is fit for that use (Q2), which profile fields separate churners from stayers (Q3), and whether the synthetic behaviour adds information beyond the profile (Q4).
+The exploration follows a seven-step workflow, from framing questions to a finding log, and is reproduced by \texttt{notebooks/eda\_report.ipynb}. It starts from four questions taken from the KPI tree (Figure~\ref{fig:kpitree}): where churn is concentrated (Q1), whether the data is fit for that use (Q2), which profile fields separate churners from stayers (Q3), and whether the synthetic behaviour adds information beyond the profile (Q4).
 
 \textbf{Inventory and quality.} The extract has one row per customer, 10{,}000 rows and 12 columns, with a unique \texttt{customer\_id}. It has no missing values, no duplicates and no rows that fail the range rules for age, credit score, tenure, balance, salary, product count and the 0/1 flags. Age has 359 statistical outliers above 62 years; they are valid customers and are kept. Balance is bimodal: 3{,}617 customers (36.2\%) hold exactly zero. The one dimension that fails is timeliness. There is no snapshot date, churn date or horizon, so the label cannot support a forward-looking prediction.
 

@@ -187,7 +187,11 @@ Nguyen Duc Dung & Student ID: 202416681 \\
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-Customer churn erodes the deposit, payment and product relationships on which a retail bank depends. This project builds a reproducible customer-intelligence prototype for Bank X, a pseudonymous digital bank represented by the 10,000-customer Kaggle \emph{Bank Customer Churn} extract and extended with six months of label-free synthetic behaviour. Following CRISP-DM and a retention KPI tree, it audits data quality, explores where churn concentrates, segments customers by behaviour, ranks historical churn risk and turns the evidence into a governed pilot design. Churn is 20.4\% overall and is concentrated in Germany (32.4\%), among one-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means on nine behaviour features yields two stable segments (silhouette 0.384; adjusted Rand index 0.922--0.928 across generator seeds) with historical churn rates of 14.4\% and 27.0\%, although the segments largely reproduce the recorded active-member flag (98.8\% agreement). Among 34 candidate models compared on validation PR-AUC, histogram gradient boosting on the profile fields performs best; on the untouched test split it reaches ROC-AUC 0.867 and PR-AUC 0.698, and contacting the top 10\% of scores reaches 40\% of leavers at 82\% precision, a lift of 4.0. The models are served through a validated API and a staff dashboard with drift monitoring. Because the label has no time horizon and the behaviour is simulated, the scores rank customers who resemble past leavers rather than forecast next-quarter churn, and the recommended next step is a data and service-discovery phase followed by a randomised, consent-aware pilot, not a retention campaign.
+Banks lose income when customers leave, and a retention team can contact only a limited number of customers. This project answers a practical question for a digital bank: \emph{which customers are most likely to leave, what do they have in common, and what should the bank do next?} We use a public dataset of 10,000 bank customers in France, Germany and Spain, of whom 20.4\% left the bank, and add six months of simulated app, transaction and service activity.
+
+The work follows the CRISP-DM process in four steps. First, we checked data quality and explored where customers leave: churn is highest in Germany (32\%), among customers with only one product (28\%), among inactive customers (27\%) and among customers aged 51--55 (58\%). Second, we grouped customers by how they use the bank and found two groups: regular digital users, of whom 14\% left, and customers with little digital activity, of whom 27\% left. Third, we compared 34 prediction models and selected a gradient-boosting model. On customers the model had never seen, contacting the 10\% of customers with the highest scores would reach 40\% of all leavers, four times as many as contacting customers at random. Fourth, we made the model usable through a staff dashboard and an API that check incoming data for drift.
+
+The dataset has no dates and the activity data is simulated, so the model identifies customers who resemble past leavers; it cannot say when a customer will leave or prove why. We therefore recommend that the bank first collect dated customer and service data, and then test retention actions in a small controlled pilot before running any large campaign.
 
 \tableofcontents
 
@@ -207,15 +211,19 @@ Switching follows concrete incidents such as service failures, pricing problems 
 \label{sec:problem}
 Bank X is the pseudonymous digital retail bank used for this case. Its portfolio has 10,000 customers in France (50.1\%), Germany (25.1\%) and Spain (24.8\%), described by ten profile fields and a relationship-exit label \citep{topreKaggle}. It records 2,037 exits, a churn rate of 20.4\% \observed, and churn is uneven: 32.4\% in Germany against about 16\% in France and Spain, 26.9\% for inactive members against 14.3\% for active members, and 27.7\% for one-product customers against 7.6\% for two-product customers. Bank X needs one decision process that ranks eligible customers, matches each to a suitable action and owner, prevents unsuitable contact and measures the result.
 
-\section{Objectives and Scope}
-The project answers four questions, each tied to a node of the KPI tree (\cref{fig:kpitree}):
-\begin{itemize}
-  \item \textbf{Where is churn concentrated?} Audit the data and describe the portfolio (\cref{ch:eda}).
-  \item \textbf{How do customers use the bank?} Segment customers by six months of behaviour without using the churn label (\cref{ch:segmentation}).
-  \item \textbf{Whom should a retention team review first?} Rank historical churn risk under a locked test protocol (\cref{ch:prediction}).
-  \item \textbf{What should the bank do, and how will it know it worked?} Deliver the scores through a governed staff tool and design a randomised pilot (\cref{ch:deployment,ch:recommendations}).
-\end{itemize}
-Because the source has no dates and the behaviour is simulated, the project ranks customers who resemble past leavers; it does not forecast next-quarter churn or measure campaign effects.
+\section{Objectives}
+The project has four objectives:
+\begin{enumerate}
+  \item Check the quality of the data and describe where churn is concentrated (\cref{ch:approach,ch:eda}).
+  \item Group customers by how they use the bank, without using the churn label (\cref{ch:segmentation}).
+  \item Build and evaluate a model that ranks customers by churn risk, so that a retention team with limited capacity knows whom to review first (\cref{ch:prediction}).
+  \item Make the results usable: a dashboard and an API for staff, and a plan for testing retention actions (\cref{ch:deployment,ch:recommendations}).
+\end{enumerate}
+
+\section{Scope}
+\textbf{In scope:} the 10,000 customers of the Kaggle dataset and their recorded churn label; six months of simulated behaviour generated by the project; data-quality checks, exploratory analysis, segmentation, churn-risk ranking and a working prototype.
+
+\textbf{Out of scope:} predicting \emph{when} a customer will leave, because the data has no dates; measuring the effect of retention actions, because no campaign was run; financial value, because the data has no cost or profit; and contacting real customers.
 
 % ===================================================================== 2
 \chapter{Approach and Data}
@@ -291,7 +299,7 @@ The base is the Kaggle \emph{Bank Customer Churn Dataset} \citep{topreKaggle}: 1
 To rehearse the analysis a bank would run on event data, the project generates six months of \synthetic{} behaviour with a fixed seed: customer-month inflows and outflows, transactions by channel and type, digital activity and failed payments, and service cases. The generator receives only label-free static attributes and rejects any input that contains \texttt{churn}. Its patterns are construction assumptions; because they are conditioned on static fields such as the active-member flag, they re-express the profile rather than add independent evidence. Both sources form one 24-column feature table.
 
 \section{Data Quality and Cleaning}
-On the seven quality dimensions of the course, the Kaggle extract passes completeness, uniqueness, validity and integrity; 36\% of balances are exactly zero (legal but bimodal); accuracy cannot be checked; and \textbf{timeliness fails}, because there is no snapshot date, churn date or horizon. The 359 age outliers above 62 are valid customers and are kept.
+Measured on seven data-quality dimensions, the Kaggle extract passes completeness, uniqueness, validity and integrity; 36\% of balances are exactly zero (legal but bimodal); accuracy cannot be checked; and \textbf{timeliness fails}, because there is no snapshot date, churn date or horizon. The 359 age outliers above 62 are valid customers and are kept.
 
 Because the static base is already clean, the cleaning process is demonstrated on a corrupted copy of the behaviour tables. Seeded \synthetic{} defects of five kinds are injected: structural (duplicate batches, out-of-window and orphan rows), identity and format (padded or float-suffixed IDs, inconsistent category spelling), missing values, invalid values (negative or cent-denominated amounts, impossible app days) and logical inconsistencies (cases resolved before they were opened). A blind cleaning step, which never reads the injection log, normalises identifiers first, removes out-of-window, orphan and duplicate rows, and repairs values last. All 22 injected defect types are detected in full and none remains after cleaning; every table returns to its original row count, and 7,673 of 10,000 customers recover a feature snapshot identical to the uncorrupted data, the rest differing only through median imputation.
 
@@ -299,7 +307,7 @@ Because the static base is already clean, the cleaning process is demonstrated o
 \chapter{Exploratory Data Analysis}
 \label{ch:eda}
 \label{sec:eda}
-The exploration follows the seven-step workflow of the course and is reproduced by \texttt{notebooks/eda\_report.ipynb}. It starts from four questions taken from the KPI tree: where churn is concentrated (Q1), whether the data is fit for that use (Q2), which profile fields separate churners from stayers (Q3), and whether the synthetic behaviour adds information beyond the profile (Q4).
+The exploration follows a seven-step workflow, from framing questions to a finding log, and is reproduced by \texttt{notebooks/eda\_report.ipynb}. It starts from four questions taken from the KPI tree: where churn is concentrated (Q1), whether the data is fit for that use (Q2), which profile fields separate churners from stayers (Q3), and whether the synthetic behaviour adds information beyond the profile (Q4).
 
 \section{Where Churn Concentrates}
 \begin{figure}[!htbp]

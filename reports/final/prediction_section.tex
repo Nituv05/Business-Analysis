@@ -9,7 +9,7 @@ The protocol fixes every choice before the test data are touched:
 
 \begin{enumerate}
 \item \textbf{Split.} One stratified 60/20/20 customer split (seed 2026): 6{,}000 training, 2{,}000 validation and 2{,}000 test customers, each with a churn rate of about 20.4\%. The split file is versioned with the data checksum.
-\item \textbf{Train-only preprocessing.} One-hot encoding of country and gender and standard scaling of numeric columns sit inside each model pipeline, so they are fitted on training rows only (course Section 4.3).
+\item \textbf{Train-only preprocessing.} One-hot encoding of country and gender and standard scaling of numeric columns sit inside each model pipeline, so they are fitted on training rows only.
 \item \textbf{Candidates.} Four model kinds: a dummy prior, Logistic Regression, Random Forest and histogram gradient boosting (scikit-learn's \texttt{HistGradientBoostingClassifier}, the same boosted-tree family as XGBoost, chosen so the served image needs no extra library). Each kind has a small parameter grid and is fitted on two feature sets: the 10 Kaggle profile columns, and the same columns plus the 14 synthetic behaviour columns. In total 34 candidates.
 \item \textbf{Selection on validation.} The model with the highest validation PR-AUC is selected, because a retention queue needs the minority class ranked well. Its decision threshold is the value that maximises validation F1.
 \item \textbf{Locked test.} Only the selected model and the Logistic Regression baseline are then scored on the test split, once. Nothing is chosen from test results.

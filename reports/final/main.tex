@@ -450,7 +450,7 @@ The quality of that decision depends on measurement. A high propensity score ide
 
 \subsection{Data overview}
 
-The analysis uses the course-specified Kaggle \emph{Bank Customer Churn Dataset}, published by Gaurav Topre \citep{topreKaggle}. It is a static, customer-level retail-banking dataset: each row represents one customer relationship, and the relationship-exit outcome is recorded in the \texttt{Exited}/\texttt{churn} label. The source supports portfolio profiling, historical churn analysis, and supervised-model development; it provides the starting point for the Bank X case described in the preceding section.
+The analysis uses the Kaggle \emph{Bank Customer Churn Dataset}, published by Gaurav Topre \citep{topreKaggle}. It is a static, customer-level retail-banking dataset: each row represents one customer relationship, and the relationship-exit outcome is recorded in the \texttt{Exited}/\texttt{churn} label. The source supports portfolio profiling, historical churn analysis, and supervised-model development; it provides the starting point for the Bank X case described in the preceding section.
 
 The preprocessing run reads and retains all 10,000 source rows. It finds no duplicate customer IDs, no missing values in the retained fields, and no rows requiring deletion or imputation. The resulting analysis base separates the customer attributes from the churn label, preventing the outcome from entering segmentation or feature-generation inputs. The portfolio's historical churn prevalence is 20.37\% (2,037 of 10,000 customers). Appendix~\ref{app:data-dictionary} provides the complete field-level dictionary, including type, business meaning, and analytical role.
 
