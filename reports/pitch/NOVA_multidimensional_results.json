@@ -1,0 +1,230 @@
+{
+  "caveat": "observational static data, no timing or causal attribution; exploratory results",
+  "country_product": [
+    {
+      "country": "France",
+      "products_number": 1,
+      "n": 2514,
+      "churn": 564,
+      "rate": 0.2243436754176611
+    },
+    {
+      "country": "France",
+      "products_number": 2,
+      "n": 2367,
+      "churn": 135,
+      "rate": 0.057034220532319393
+    },
+    {
+      "country": "France",
+      "products_number": 3,
+      "n": 104,
+      "churn": 82,
+      "rate": 0.7884615384615384
+    },
+    {
+      "country": "France",
+      "products_number": 4,
+      "n": 29,
+      "churn": 29,
+      "rate": 1.0
+    },
+    {
+      "country": "Germany",
+      "products_number": 1,
+      "n": 1349,
+      "churn": 578,
+      "rate": 0.4284655300222387
+    },
+    {
+      "country": "Germany",
+      "products_number": 2,
+      "n": 1040,
+      "churn": 126,
+      "rate": 0.12115384615384615
+    },
+    {
+      "country": "Germany",
+      "products_number": 3,
+      "n": 96,
+      "churn": 86,
+      "rate": 0.8958333333333334
+    },
+    {
+      "country": "Germany",
+      "products_number": 4,
+      "n": 24,
+      "churn": 24,
+      "rate": 1.0
+    },
+    {
+      "country": "Spain",
+      "products_number": 1,
+      "n": 1221,
+      "churn": 267,
+      "rate": 0.21867321867321868
+    },
+    {
+      "country": "Spain",
+      "products_number": 2,
+      "n": 1183,
+      "churn": 87,
+      "rate": 0.073541842772612
+    },
+    {
+      "country": "Spain",
+      "products_number": 3,
+      "n": 66,
+      "churn": 52,
+      "rate": 0.7878787878787878
+    },
+    {
+      "country": "Spain",
+      "products_number": 4,
+      "n": 7,
+      "churn": 7,
+      "rate": 1.0
+    }
+  ],
+  "country_member": [
+    {
+      "country": "France",
+      "active_member": 0,
+      "n": 2423,
+      "churn": 512,
+      "rate": 0.2113082955014445
+    },
+    {
+      "country": "France",
+      "active_member": 1,
+      "n": 2591,
+      "churn": 298,
+      "rate": 0.11501350829795445
+    },
+    {
+      "country": "Germany",
+      "active_member": 0,
+      "n": 1261,
+      "churn": 518,
+      "rate": 0.4107850911974623
+    },
+    {
+      "country": "Germany",
+      "active_member": 1,
+      "n": 1248,
+      "churn": 296,
+      "rate": 0.23717948717948717
+    },
+    {
+      "country": "Spain",
+      "active_member": 0,
+      "n": 1165,
+      "churn": 272,
+      "rate": 0.2334763948497854
+    },
+    {
+      "country": "Spain",
+      "active_member": 1,
+      "n": 1312,
+      "churn": 141,
+      "rate": 0.10746951219512195
+    }
+  ],
+  "card_member": [
+    {
+      "credit_card": 0,
+      "active_member": 0,
+      "n": 1401,
+      "churn": 360,
+      "rate": 0.2569593147751606
+    },
+    {
+      "credit_card": 0,
+      "active_member": 1,
+      "n": 1544,
+      "churn": 253,
+      "rate": 0.163860103626943
+    },
+    {
+      "credit_card": 1,
+      "active_member": 0,
+      "n": 3448,
+      "churn": 942,
+      "rate": 0.2732018561484919
+    },
+    {
+      "credit_card": 1,
+      "active_member": 1,
+      "n": 3607,
+      "churn": 482,
+      "rate": 0.1336290546160244
+    }
+  ],
+  "country_gender": [
+    {
+      "country": "France",
+      "gender": "Female",
+      "n": 2261,
+      "churn": 460,
+      "rate": 0.2034498009730208
+    },
+    {
+      "country": "France",
+      "gender": "Male",
+      "n": 2753,
+      "churn": 350,
+      "rate": 0.12713403559752998
+    },
+    {
+      "country": "Germany",
+      "gender": "Female",
+      "n": 1193,
+      "churn": 448,
+      "rate": 0.3755238893545683
+    },
+    {
+      "country": "Germany",
+      "gender": "Male",
+      "n": 1316,
+      "churn": 366,
+      "rate": 0.27811550151975684
+    },
+    {
+      "country": "Spain",
+      "gender": "Female",
+      "n": 1089,
+      "churn": 231,
+      "rate": 0.21212121212121213
+    },
+    {
+      "country": "Spain",
+      "gender": "Male",
+      "n": 1388,
+      "churn": 182,
+      "rate": 0.13112391930835735
+    }
+  ],
+  "female_vs_male_by_country": {
+    "chi2": 107.82648687128933,
+    "df": 1,
+    "p": 2.933694354264696e-25,
+    "pooled_odds_ratio": 1.6896247736148278,
+    "strata": 3,
+    "caveat": "exploratory; common-effect assumption not verified"
+  },
+  "card_vs_no_card_by_member": {
+    "chi2": 0.8304847794674199,
+    "df": 1,
+    "p": 0.3621323874291362,
+    "pooled_odds_ratio": 0.9513918451655665,
+    "strata": 2,
+    "caveat": "exploratory; common-effect assumption not verified"
+  },
+  "card_by_member_interaction": {
+    "inactive_odds_ratio": 1.0869712689545092,
+    "active_odds_ratio": 0.7870507509881423,
+    "wald_z": 2.908644972483239,
+    "p_two_sided_unadjusted": 0.0036299882976813472,
+    "caveat": "exploratory comparison, selected after inspection; no multiplicity adjustment"
+  }
+}

@@ -15,7 +15,7 @@ The protocol fixes every choice before the test data are touched:
 \item \textbf{Locked test.} Only the selected model and the Logistic Regression baseline are then scored on the test split, once. Nothing is chosen from test results.
 \end{enumerate}
 
-The code is \texttt{src/churn\_capstone/model\_selection.py}; \texttt{python -m churn\_capstone.model\_selection} reproduces every number and figure in this section from the pipeline outputs.
+The documented model-selection workflow reproduces the comparison and figures from the pipeline outputs.
 
 \subsection{Validation comparison}
 
@@ -45,7 +45,7 @@ Three results matter for the decision:
 \input{../classification/test_table.tex}
 \end{table}
 
-On the test split the selected model reaches ROC-AUC 0.867 and PR-AUC 0.698, slightly above its validation values, so the validation choice did not overfit. Technical metrics are not a business evaluation, however. The decision a retention team faces is how many customers it can contact. Figure~\ref{fig:gains} answers that directly:
+On the test split the selected model reaches ROC-AUC 0.867 and PR-AUC 0.698, slightly above its validation values. This held-out result is encouraging but does not establish temporal generalisation or rule out leakage from fields whose timing is unknown. Technical metrics are not a business evaluation. The decision a retention team faces is how many customers it can contact. Figure~\ref{fig:gains} illustrates the ranking trade-off:
 
 \begin{itemize}
 \item \textbf{Capacity of 10\% of customers.} Contacting the 200 highest-scored test customers reaches 164 churners (82\% precision, 40\% of all churners), against about 41 from a random 200. That is a lift of 4.0, compared with 3.05 for the Logistic Regression baseline.
@@ -99,7 +99,7 @@ Whether any of these operating points creates value depends on the contribution 
 \textbf{Requirement} & \textbf{Status} & \textbf{Evidence}\\
 \midrule
 Static-label semantics & Complete & Source audit; no-horizon limitation stated wherever scores appear.\\
-Dummy/LR/RF/boosting comparison & Complete & 34 candidates, Table~\ref{tab:model-comparison}; \texttt{reports/classification/model\_comparison.csv}.\\
+Dummy/LR/RF/boosting comparison & Complete & 34 candidates; see Table~\ref{tab:model-comparison}.\\
 Untouched test and leakage control & Complete & Train-only preprocessing in each pipeline; one test run after selection, Table~\ref{tab:test-evaluation}.\\
 Calibration and operating threshold & Complete for ranking & Brier score and calibration plot; threshold from validation F1 plus contact-capacity points. Economic threshold blocked by missing cost and margin data.\\
 Subgroup review & Complete & Country, gender, age band and segment, minimum 100 rows per cell; fairness decision on country and gender still open.\\

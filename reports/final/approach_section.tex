@@ -40,8 +40,8 @@ The project's outcome metric is the contribution the bank keeps from its existin
   edge/.style={draw=MondGray, thick}
 ]
 \node[kpi=86mm, font=\small] (root) at (0,0) {\textbf{Retained contribution from existing customers}\\ = customers $\times$ retention rate $\times$ contribution per customer};
-\node[kpi=34mm] (n) at (-58,-24) {Active customer base\\\textbf{10{,}000}};
-\node[kpi=34mm] (r) at (0,-24) {Retention rate\\\textbf{79.6\%} (churn 20.4\%)};
+\node[kpi=34mm] (n) at (-58,-24) {Customer records\\\textbf{10{,}000}};
+\node[kpi=34mm] (r) at (0,-24) {Historical label\\\textbf{79.6\% not churn} (20.4\% churn)};
 \node[kpi=34mm] (v) at (58,-24) {Contribution per customer\\\textbf{not in the data}};
 \foreach \t in {n,r,v} {\draw[edge] (root.south) -- ++(0,-4) -| (\t.north);}
 \node[diag=30mm] (n1) at (-66,-42) {New-customer acquisition\\\textit{out of scope}};
