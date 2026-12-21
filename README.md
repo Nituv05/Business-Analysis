@@ -73,6 +73,7 @@ Model comparison and locked test evaluation: `python -m churn_capstone.model_sel
 - `deploy/`: committed serving artifacts, pinned constraints, start script. Also `Dockerfile` and `render.yaml`.
 - `notebooks/monitoring_report.ipynb`: monitoring deliverable.
 - `reports/`: segmentation outputs and the LaTeX report.
+- `reports/hust/`: the project report in the HUST template (`main.tex`, `main.pdf`). `python scripts/export_overleaf.py <dir>` refreshes its figures and tables and writes an Overleaf upload zip.
 - `docs/backbone/`: contracts, monitoring, deployment, assignments, decisions.
 - `examples/`: contract v2 I/O fixtures (`python scripts/make_examples.py`).
 

@@ -41,3 +41,12 @@ reports/final/*.toc
 reports/final/*.fdb_latexmk
 reports/final/*.fls
 reports/final/*.synctex.gz
+reports/hust/*.aux
+reports/hust/*.bbl
+reports/hust/*.blg
+reports/hust/*.log
+reports/hust/*.out
+reports/hust/*.toc
+reports/hust/*.fdb_latexmk
+reports/hust/*.fls
+reports/hust/*.synctex.gz
