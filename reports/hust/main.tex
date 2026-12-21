@@ -514,23 +514,6 @@ The mean test score is 0.205 against a churn rate of 0.203, and the Brier score 
 
 \textbf{Investment gate.} Finance and Analytics define incremental value as the treatment-minus-control difference in retained contribution, less intervention costs. A launch requires a feasible sample for an agreed minimum detectable effect, a dated outcome, randomisation, capacity and written guardrails. At the current planning assumptions both pilots need more customers than their segments contain (4,360 and 4,920 per arm), so the population, period or detectable effect must be redesigned before authorisation.
 
-\begin{table}[!htbp]
-\centering
-\caption{30/60/90-day decision roadmap [\scenario].}
-\label{tab:roadmap}
-\small
-\begin{tabularx}{\textwidth}{P{0.17\textwidth}P{0.25\textwidth}Y P{0.20\textwidth}}
-\toprule
-\textbf{Window} & \textbf{Primary owner} & \textbf{Deliverable and decision} & \textbf{No-go / stop condition}\\
-\midrule
-0--30 days & Data, CRM, Risk, Finance & Close source licence/provenance gap; define event grains, consent/contact rules, cost and contribution inputs; freeze pilot outcome and guardrails. & Licence/provenance unresolved; no consent policy; no usable outcome definition.\\
-31--60 days & Analytics, Product, Care & Build audited event pipeline; complete EDA, leakage suite, clustering comparison, classifier candidates, calibration plan, and staff-demo contract tests. & Target leakage, unresolved data-quality failures, or no untouched test.\\
-61--90 days & CRM, Analytics, Finance, Risk & Randomize only an eligible, adequately powered cohort; monitor delivery, complaint, opt-out, service SLA, and arm balance; report estimate with 95\% CI. & Consent breach, misrouted unresolved case, guardrail deterioration, or underpowered cohort.\\
-Post-pilot & Executive sponsor & Stop, iterate, or scale based on incremental outcome, cost per saved customer, fairness exposure, and operational feasibility. & Lower CI does not clear approved threshold or harms exceed control.\\
-\bottomrule
-\end{tabularx}
-\end{table}
-
 \section{Limitations and Ethics}
 \begin{itemize}
   \item The churn label has no date or horizon; scores rank customers who resemble past leavers and must be re-validated on dated outcomes.
