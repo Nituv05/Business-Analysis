@@ -187,10 +187,10 @@ Nguyen Duc Dung & Student ID: 202416681 \\
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-\noindent Retention teams can contact only a fraction of their customers, so a bank must decide whom to review first and what to offer them. We study this problem on the public Kaggle \emph{Bank Customer Churn} dataset (10,000 customers in France, Germany and Spain; 20.4\% churn), extended with six months of simulated transaction, app and service activity. Following CRISP-DM, we audit data quality, explore churn drivers, segment customers by behaviour and rank churn risk. Churn concentrates in Germany (32.4\%), among single-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means yields two stable behavioural segments (adjusted Rand index $\geq 0.92$ across seeds) with churn rates of 14.4\% and 27.0\%. Among 34 candidate models, histogram gradient boosting performs best, with a test ROC-AUC of 0.867 and PR-AUC of 0.698; contacting the top-scored 10\% of customers captures 40\% of churners, a fourfold lift over random contact. Because the label is undated and the behaviour simulated, the scores identify customers who resemble past churners rather than forecast when churn will occur; we therefore recommend dated data collection and a randomised pilot before any large-scale retention campaign.
+\noindent Retention teams can contact only a fraction of their customers, so a bank must decide whom to review first and what to offer them. We study this problem on the public Kaggle \emph{Bank Customer Churn} dataset (10,000 customers in France, Germany and Spain; 20.4\% churn), extended with six months of simulated transaction, app and service activity. Following CRISP-DM, we audit and clean the data, explore churn drivers, engineer behavioural features, segment customers and rank churn risk. Churn concentrates in Germany (32.4\%), among single-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means yields two stable behavioural segments (adjusted Rand index $\geq 0.92$ across seeds) with churn rates of 14.4\% and 27.0\%. Among 50 candidate models (Logistic Regression, Random Forest, gradient boosting and XGBoost), XGBoost performs best on validation PR-AUC and reaches a test ROC-AUC of 0.865 and PR-AUC of 0.696; contacting the top-scored 10\% of customers captures 40\% of churners, a fourfold lift over random contact. The model is served through a FastAPI service and a Streamlit staff tool on Render, with PSI and Evidently drift monitoring and defined retraining triggers. Because the label is undated and the behaviour simulated, the scores identify customers who resemble past churners rather than forecast when churn will occur; we therefore recommend dated data collection and a randomised pilot before any large-scale retention campaign.
 
 \medskip
-\noindent\textbf{Keywords:} customer churn, customer segmentation, gradient boosting, CRISP-DM, digital banking.
+\noindent\textbf{Keywords:} customer churn, customer segmentation, XGBoost, CRISP-DM, MLOps, digital banking.
 
 \tableofcontents
 
@@ -208,21 +208,22 @@ Switching follows concrete incidents such as service failures, pricing problems 
 
 \section{Problem Statement}
 \label{sec:problem}
-Bank X is the pseudonymous digital retail bank used for this case. Its portfolio has 10,000 customers in France (50.1\%), Germany (25.1\%) and Spain (24.8\%), described by ten profile fields and a relationship-exit label \citep{topreKaggle}. It records 2,037 exits, a churn rate of 20.4\% \observed, and churn is uneven: 32.4\% in Germany against about 16\% in France and Spain, 26.9\% for inactive members against 14.3\% for active members, and 27.7\% for one-product customers against 7.6\% for two-product customers. Bank X needs one decision process that ranks eligible customers, matches each to a suitable action and owner, prevents unsuitable contact and measures the result.
+Bank X is the pseudonymous digital retail bank used for this case. Its portfolio has 10,000 customers in France (50.1\%), Germany (25.1\%) and Spain (24.8\%), described by ten profile fields and a relationship-exit label \citep{topreKaggle}. It records 2,037 exits, a churn rate of 20.4\%, and churn is uneven: 32.4\% in Germany against about 16\% in France and Spain, 26.9\% for inactive members against 14.3\% for active members, and 27.7\% for one-product customers against 7.6\% for two-product customers. Bank X needs one decision process that ranks eligible customers, matches each to a suitable action and owner, prevents unsuitable contact and measures the result.
 
 \section{Objectives}
-The project has four objectives:
+The project has five objectives:
 \begin{enumerate}
   \item Check the quality of the data and describe where churn is concentrated.
   \item Group customers by how they use the bank, without using the churn label.
   \item Build and evaluate a model that ranks customers by churn risk, so that a retention team with limited capacity knows whom to review first.
-  \item Turn the results into recommendations and a plan for testing retention actions.
+  \item Deploy the model as a working API and staff tool, with monitoring that detects data drift and performance loss.
+  \item Turn the results into retention recommendations by segment and a plan for testing them.
 \end{enumerate}
 
 \section{Scope}
-\textbf{In scope:} the 10,000 customers of the Kaggle dataset and their recorded churn label; six months of simulated behaviour generated by the project; data-quality checks, exploratory analysis, segmentation, churn-risk ranking and recommendations.
+\textbf{In scope:} the 10,000 customers of the Kaggle dataset and their recorded churn label; six months of simulated behaviour generated by the project; data cleaning, exploratory analysis, feature engineering, segmentation, churn-risk ranking, a deployed API and dashboard with monitoring, and recommendations.
 
-\textbf{Out of scope:} predicting \emph{when} a customer will leave, because the data has no dates; measuring the effect of retention actions, because no campaign was run; financial value, because the data has no cost or profit; and contacting real customers.
+\textbf{Out of scope:} predicting \emph{when} a customer will leave, because the data has no dates; measuring the effect of retention actions, because no campaign was run; measured financial value, because the data has no cost or profit (customer lifetime value and retention cost are planning assumptions); and contacting real customers.
 
 % ===================================================================== 2
 \chapter{Approach and Data}
@@ -242,9 +243,10 @@ The project follows CRISP-DM (\cref{tab:crispdm}). The phases were iterated rath
 \midrule
 Business understanding & Decision question, KPI tree, success criteria\\
 Data understanding & Source audit; seven-step EDA with a finding log\\
-Data preparation & Preprocessing contract, synthetic behaviour layer, data-quality audit and cleaning rules, 24-column feature table, frozen split\\
-Modelling & Behavioural segmentation (K-Means, $k=2$); 34 churn classifier candidates\\
+Data preparation & Synthetic behaviour layer, data-quality audit and cleaning rules, feature engineering (24-column table), frozen split\\
+Modelling & Behavioural segmentation (K-Means, $k=2$); 50 churn classifier candidates (Logistic Regression, Random Forest, gradient boosting, XGBoost)\\
 Evaluation & Locked test, contact-capacity lift, calibration, subgroups; segment stability\\
+Deployment & Versioned model bundles, FastAPI service, Streamlit staff tool on Render, drift and performance monitoring, retraining triggers\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -288,18 +290,33 @@ The outcome metric is the contribution the bank keeps from existing customers. \
 \label{fig:kpitree}
 \end{figure}
 
-Success was defined twice before modelling. \textbf{Analytics success}: a classifier that ranks churners clearly better than a dummy and a linear baseline on an untouched test split, with calibrated scores and no subgroup collapse, and segments that are stable across seeds; both were met. \textbf{Business success}: a higher retention rate in a treated group than in a randomised control group at a cost below the contribution retained; only a pilot can measure this, and the project does not claim it.
+The project tracks four KPIs. \textbf{Churn rate} (20.4\% in the data) and its complement, the \textbf{retention rate}, are observed. \textbf{Customer lifetime value} (CLV, the contribution a retained customer brings over the relationship) and \textbf{retention cost} (the cost of contact and offers per customer saved) are not in the data; \cref{sec:value} uses planning assumptions for both. Success was defined twice before modelling. \textbf{Analytics success}: a classifier that ranks churners clearly better than a dummy and a linear baseline on an untouched test split, with calibrated scores and no subgroup collapse, and segments that are stable across seeds; both were met. \textbf{Business success}: a higher retention rate in a treated group than in a randomised control group at a cost below the contribution retained; only a pilot can measure this, and the project does not claim it.
 
 \section{Data Sources}
 \label{sec:data}
 The base is the Kaggle \emph{Bank Customer Churn Dataset} \citep{topreKaggle}: 10,000 customers and 12 columns, one row per customer. All rows are retained; there are no duplicate identifiers, no missing values and no out-of-range values, and the churn label is stored separately from the customer attributes so that it cannot enter segmentation or feature generation. The source has no timestamps, transactions, service cases, consent or contribution data, and balance and salary are in an unspecified currency, so neither is treated as a value measure.
 
-To rehearse the analysis a bank would run on event data, the project generates six months of \synthetic{} behaviour with a fixed seed: customer-month inflows and outflows, transactions by channel and type, digital activity and failed payments, and service cases. The generator receives only label-free static attributes and rejects any input that contains \texttt{churn}. Its patterns are construction assumptions; because they are conditioned on static fields such as the active-member flag, they re-express the profile rather than add independent evidence. Both sources form one 24-column feature table.
+To rehearse the analysis a bank would run on event data, the project generates six months of simulated behaviour with a fixed seed: customer-month inflows and outflows, transactions by channel and type, digital activity and failed payments, and service cases. The generator receives only label-free static attributes and rejects any input that contains \texttt{churn}. Its patterns are construction assumptions; because they are conditioned on static fields such as the active-member flag, they re-express the profile rather than add independent evidence. Both sources form one 24-column feature table.
+
+\section{Synthetic Data Design and Realism Checks}
+\label{sec:synthetic}
+The generator (\texttt{synthetic\_v3.py}) writes five tables at their natural grain: one product holding per customer, one cash-flow snapshot and one digital-activity row per customer and month, three transaction rows per customer and month (card purchase, cash withdrawal and bill payment) and one row per service case. Three latent traits per customer drive the events: \emph{digital affinity} rises with the active-member flag and falls with age, \emph{cash-flow regularity} rises with the flag and with holding more than one product, and \emph{service propensity} is higher for inactive members. Counts are Poisson draws and amounts are log-normal, so values are non-negative and right-skewed as in transaction data. Every field, its unit, generation rule and validation rule is listed in \cref{app:dictionary} and in \texttt{docs/data\_dictionary\_v3.md}.
+
+Realism is checked in three ways. \emph{Validity}: every run must pass rules on grain, non-negative amounts, app days between 0 and 31, sessions not below active days and cases never resolved before they are opened; the run fails otherwise, and automated tests repeat the checks. \emph{Plausibility}: a customer is active in the app on 7.8 days a month on average, makes 5.7 transactions a month and opens 0.52 service cases in six months, of which 24.5\% stay unresolved. \emph{Independence from the label}: within the inactive and the active group, behaviour features separate leavers from stayers only weakly (ROC-AUC at most 0.60, carried by age, which the generator uses), so the label does not leak into the simulation. Two limits remain: simulated cash flows are not reconciled with the static balance (customers with zero balance still receive inflows), and the activity level is lower than that of a typical digital-bank customer. The behaviour is therefore fit for rehearsing cleaning, feature engineering and segmentation, not for estimating real customer behaviour.
 
 \section{Data Quality and Cleaning}
-Measured on seven data-quality dimensions, the Kaggle extract passes completeness, uniqueness, validity and integrity; 36\% of balances are exactly zero (legal but bimodal); accuracy cannot be checked; and \textbf{timeliness fails}, because there is no snapshot date, churn date or horizon. The 359 age outliers above 62 are valid customers and are kept.
+Measured on seven data-quality dimensions, the Kaggle extract passes completeness, uniqueness, validity and integrity; 36\% of balances are exactly zero (legal but bimodal); accuracy cannot be checked; and \textbf{timeliness fails}, because there is no snapshot date, churn date or horizon. The 359 age outliers above 62 and the 15 credit scores below 383 are valid customers inside the business rules and are kept; no age is invalid and no balance is negative, so no static value needed repair.
 
-Because the static base is already clean, the cleaning process is demonstrated on a corrupted copy of the behaviour tables. Seeded \synthetic{} defects of five kinds are injected: structural (duplicate batches, out-of-window and orphan rows), identity and format (padded or float-suffixed IDs, inconsistent category spelling), missing values, invalid values (negative or cent-denominated amounts, impossible app days) and logical inconsistencies (cases resolved before they were opened). A blind cleaning step, which never reads the injection log, normalises identifiers first, removes out-of-window, orphan and duplicate rows, and repairs values last. All 22 injected defect types are detected in full and none remains after cleaning; every table returns to its original row count, and 7,673 of 10,000 customers recover a feature snapshot identical to the uncorrupted data, the rest differing only through median imputation.
+Because the static base is already clean, the cleaning process is demonstrated on a corrupted copy of the behaviour tables. Seeded simulated defects of five kinds are injected: structural (duplicate batches, out-of-window and orphan rows), identity and format (padded or float-suffixed IDs, inconsistent category spelling), missing values, invalid values (negative or cent-denominated amounts, impossible app days) and logical inconsistencies (cases resolved before they were opened). A blind cleaning step, which never reads the injection log, normalises identifiers first, removes out-of-window, orphan and duplicate rows, and repairs values last. All 22 injected defect types are detected in full and none remains after cleaning; every table returns to its original row count, and 7,673 of 10,000 customers recover a feature snapshot identical to the uncorrupted data, the rest differing only through median imputation. \Cref{tab:quality-audit} documents every defect, its count before and after cleaning and the rule applied.
+
+{\footnotesize\renewcommand{\_}{\textunderscore\allowbreak}
+\input{tables/data_quality_table.tex}}
+
+\section{Feature Engineering}
+\label{sec:features}
+Fourteen behavioural features summarise the six simulated months at a fixed cutoff, so no feature uses information after month six. They follow an RFM logic. \textbf{Recency and trend}: the number of months with an inflow and the inflow trend ratio (the log change of mean inflow between months 4--6 and 1--3), where a negative value marks a declining relationship. \textbf{Frequency}: transaction count, app-active days and app sessions (login frequency), and failed payments. \textbf{Monetary}: transaction amount, total inflow and total outflow. \textbf{Channel and service}: the share of transactions made in the app, the cash-withdrawal share, and the number and unresolved share of service cases. With the 10 profile fields this gives the 24-column table; the exact definitions are in \cref{app:dictionary}.
+
+Categorical fields (country, gender) are one-hot encoded and numeric fields are standardised inside each model pipeline, so encoders and scalers are fitted on training rows only. For segmentation, skewed counts and amounts are log-transformed before standardisation.
 
 % ===================================================================== 3
 \chapter{Exploratory Data Analysis}
@@ -378,7 +395,7 @@ F10 & One product and inactive 36.7\% (924/2{,}521) vs two products and active 5
 \label{sec:segmentation}
 
 \section{Method and Stability}
-Segmentation asks whether the six-month behaviour contains stable, operationally distinct usage patterns that justify different service hypotheses. Nine behaviour-only features enter K-Means: six-month transaction count and amount, app-active days, failed payments, inbound flow and inflow months, cash-withdrawal share, inflow trend and unresolved-case share. Skewed counts and amounts are log-transformed and all features are standardised. The churn label, identifiers, gender and country never enter the model; the label is joined only afterwards for a descriptive cross-tab.
+Segmentation asks whether the six-month behaviour contains stable, operationally distinct usage patterns that justify different service hypotheses. Nine behaviour-only features enter K-Means, covering the RFM dimensions of \cref{sec:features}: inflow months and inflow trend (recency and trend), transaction count, app-active days and failed payments (frequency), transaction amount and inbound flow (monetary), and cash-withdrawal and unresolved-case shares (channel and service). Skewed counts and amounts are log-transformed and all features are standardised. The churn label, identifiers, gender and country never enter the model; the label is joined only afterwards for a descriptive cross-tab.
 
 With $k=2$, the silhouette is 0.384. Across five full generator-and-clustering runs with different seeds, the larger segment holds 52.17--52.43\% of customers and the adjusted Rand index against the first run is 0.922--0.928. This shows that the simulated construction gives a repeatable split; it does not prove that two personas exist at a real bank, and $k=2$ was not compared with adjacent values or other algorithms.
 
@@ -450,8 +467,8 @@ The target is the static historical churn label, so a score ranks customers by t
 \begin{enumerate}
   \item \textbf{Split.} One stratified 60/20/20 customer split (seed 2026): 6,000 training, 2,000 validation and 2,000 test customers, each with a churn rate of about 20.4\%.
   \item \textbf{Train-only preprocessing.} One-hot encoding and scaling sit inside each model pipeline, so they are fitted on training rows only.
-  \item \textbf{Candidates.} A dummy prior, Logistic Regression, Random Forest and histogram gradient boosting, each with a small parameter grid, fitted on the 10 profile columns and on the profile plus the 14 behaviour columns: 34 candidates.
-  \item \textbf{Selection.} The highest validation PR-AUC wins, because a retention queue needs the minority class ranked well; the threshold maximises validation F1.
+  \item \textbf{Candidates.} A dummy prior, Logistic Regression, Random Forest, histogram gradient boosting and XGBoost, each with a small parameter grid, fitted on the 10 profile columns and on the profile plus the 14 behaviour columns: 50 candidates.
+  \item \textbf{Metrics and selection.} Each candidate is scored by ROC-AUC, PR-AUC, precision, recall, F1 and Brier score. The highest validation PR-AUC wins, because a retention queue needs the minority class ranked well and PR-AUC, unlike accuracy, is not inflated by the 80\% majority class; the threshold maximises validation F1.
   \item \textbf{Locked test.} Only the selected model and the Logistic Regression baseline are scored on the test split, once.
 \end{enumerate}
 
@@ -464,7 +481,13 @@ The target is the static historical churn label, so a score ranks customers by t
 \adjustbox{max width=\linewidth}{\input{tables/comparison_table.tex}}
 \end{table}
 
-Tree ensembles clearly beat the linear baseline (validation ROC-AUC about 0.85 against 0.75--0.77), because churn is non-linear in age and product count. Gradient boosting on the profile columns is selected (PR-AUC 0.679); Random Forest ranks almost as well but is less well calibrated (Brier 0.125 against 0.106). Adding the synthetic behaviour columns lowers PR-AUC to 0.669, as expected from a generator that derives behaviour from static fields, so the served model uses the 10 profile columns only.
+Tree ensembles clearly beat the linear baseline (validation ROC-AUC about 0.85 against 0.75--0.77), because churn is non-linear in age and product count. XGBoost on the profile columns is selected (PR-AUC 0.686). Histogram gradient boosting (0.679) and Random Forest (0.674) rank almost as well; a bootstrap of the validation split puts the XGBoost advantage over gradient boosting at $-0.002$ to $0.016$ PR-AUC (95\% interval), so the three ensembles are practically equivalent, and the pre-set rule decides. Random Forest is also less well calibrated (Brier 0.125 against 0.105). Adding the synthetic behaviour columns lowers PR-AUC for every ensemble (XGBoost 0.673), as expected from a generator that derives behaviour from static fields, so the served model uses the 10 profile columns only.
+
+\section{Class Imbalance and Feature Selection}
+Churners are 20.4\% of customers. Instead of oversampling with SMOTE, which creates synthetic minority rows and distorts the probability scale a contact queue relies on, imbalance is handled in four ways: a stratified split that keeps the churn rate in every part, class weighting in the grid (balanced weights for Logistic Regression and Random Forest, \texttt{scale\_pos\_weight} of 1 and 4 for XGBoost), selection on PR-AUC, and a threshold tuned for F1. Weighting did not improve ranking (XGBoost PR-AUC 0.686 unweighted against 0.685 weighted) but worsened calibration (Brier 0.105 against 0.143), so the selected model is unweighted.
+
+Features were selected by evidence rather than by a fixed filter. The 14 behaviour columns were dropped because they lower validation PR-AUC. Permutation importance (\cref{fig:importance}) shows that card ownership, tenure, credit score and estimated salary contribute almost nothing: removing them leaves validation PR-AUC at 0.686 (ROC-AUC 0.854), and removing gender as well gives 0.685. The served model keeps the 10 profile columns so that the fairness review of country and gender can compare both versions; a six-column model is an equally accurate alternative.
+
 
 \section{Test Result and Business Evaluation}
 \begin{table}[!htbp]
@@ -481,7 +504,7 @@ Tree ensembles clearly beat the linear baseline (validation ROC-AUC about 0.85 a
 \label{fig:gains}
 \end{figure}
 
-On the test split the selected model reaches ROC-AUC 0.867 and PR-AUC 0.698, slightly above its validation values; this does not establish temporal generalisation or rule out leakage from fields whose timing is unknown. What matters to a retention team is contact capacity (\cref{fig:gains}). Contacting the 200 highest-scored test customers (10\%) reaches 164 churners: 82\% precision, 40\% of all churners and a lift of 4.0, against 3.05 for Logistic Regression. Contacting 20\% reaches 63\% of churners at 64\% precision. The validation threshold of 0.27 flags 25\% of customers with 57\% precision and 67\% recall. Whether any operating point creates value depends on margin, contact cost and treatment uplift, none of which is in the data; the threshold should follow capacity, and value should be measured by the pilot.
+On the test split the selected model reaches ROC-AUC 0.865 and PR-AUC 0.696, slightly above its validation values; this does not establish temporal generalisation or rule out leakage from fields whose timing is unknown. What matters to a retention team is contact capacity (\cref{fig:gains}). Contacting the 200 highest-scored test customers (10\%) reaches 163 churners: 82\% precision, 40\% of all churners and a lift of 4.0, against 3.05 for Logistic Regression. Contacting 20\% reaches 62\% of churners at 63\% precision. The validation threshold of 0.29 flags 22\% of customers with 60\% precision, 65\% recall and an F1 of 0.63. Whether any operating point creates value depends on margin, contact cost and treatment uplift, none of which is in the data; the threshold should follow capacity, and value should be measured by the pilot.
 
 \section{Calibration, Drivers and Subgroups}
 \begin{figure}[!htbp]
@@ -501,7 +524,51 @@ On the test split the selected model reaches ROC-AUC 0.867 and PR-AUC 0.698, sli
 \caption{Calibration and drivers of the selected model [\modelestimate].}
 \end{figure}
 
-The mean test score is 0.205 against a churn rate of 0.203, and the Brier score is 0.102 (Logistic Regression 0.131; base rate 0.162), so scores read as historical-label frequencies for similar customers (\cref{fig:calibration}). Permutation importance shows that the ranking rests on product count, age, the active-member flag and country, followed by balance; credit score, tenure, salary and card ownership contribute nothing measurable (\cref{fig:importance}). These are associations, not causes. Across country, gender, age band and segment (at least 100 test customers per cell), ROC-AUC lies between 0.80 and 0.96 except for customers under 30 (0.74). Flag rates follow base rates: 40\% of German customers are flagged against 19\% in France and Spain, and 31\% of women against 18\% of men. Country and gender are model inputs, so Risk and Compliance must decide on them, and compare a model without them, before operational use.
+The mean test score is 0.205 against a churn rate of 0.203, and the Brier score is 0.103 (Logistic Regression 0.131; base rate 0.162), so scores read as historical-label frequencies for similar customers (\cref{fig:calibration}). Permutation importance shows that the ranking rests on age, product count, the active-member flag and country, followed by balance; credit score, tenure, salary and card ownership contribute nothing measurable (\cref{fig:importance}). These are associations, not causes. Across country, gender, age band and segment (at least 100 test customers per cell), ROC-AUC lies between 0.79 and 0.95 except for customers under 30 (0.74). Flag rates follow base rates: 38\% of German customers are flagged against 16\% in France and 18\% in Spain, and 28\% of women against 17\% of men. Country and gender are model inputs, so Risk and Compliance must decide on them, and compare a model without them, before operational use.
+
+% ===================================================================== 6
+\chapter{Deployment and Monitoring}
+\label{ch:deployment}
+\label{sec:mlops}
+
+\section{Decision Product}
+One pipeline (\texttt{churn run}) cleans the extract, generates the behaviour layer, builds the feature table, freezes the split and trains the segmenter and the classifier on the training split only. Each model is saved as a versioned bundle (classifier \texttt{xgb-profile-v1}, segmenter \texttt{kmeans-k2-v3}) with a manifest of its contract version, feature columns, checksum, library version, data version, threshold and validation metrics; the loader refuses any bundle that does not verify, so an unverified model is never served.
+
+A FastAPI service exposes \texttt{/health} and \texttt{/predict}: a request carries 1--1,000 customers and returns a risk score, an at-risk flag and a segment for each, and invalid input is rejected with HTTP 422. A Streamlit dashboard simulates the bank-staff lookup tool in four tabs: customer lookup scored through the API, segments and portfolio, model performance, and monitoring. Both run from one Docker image on the free tier of Render and redeploy automatically when the main branch changes. They serve only the 2,000 held-out test customers:
+\begin{itemize}
+  \item Dashboard: \url{https://bank-churn-dashboard-uswx.onrender.com}
+  \item API: \url{https://bank-churn-api-6hi8.onrender.com} (interactive documentation at \texttt{/docs})
+\end{itemize}
+The free tier sleeps after 15 idle minutes, so the first request can take about a minute.
+
+\section{Monitoring and Retraining Triggers}
+Incoming batches are validated against the contract, scored, and compared with the frozen training reference using the Population Stability Index (PSI) per feature, with an Evidently drift report for each batch; performance is evaluated once labels arrive, and every run is appended to a monitoring history shown in the dashboard. Three simulated batches exercise the paths (\cref{tab:monitoring}).
+
+\begin{table}[!htbp]
+\centering
+\caption{Monitoring results on simulated incoming batches [\synthetic{} scenario + \observed{} static labels].}
+\label{tab:monitoring}
+\small
+\begin{tabularx}{\textwidth}{P{0.18\textwidth}P{0.24\textwidth}P{0.10\textwidth}P{0.09\textwidth}Y}
+\toprule
+\textbf{Batch} & \textbf{Drifted features (PSI $\geq$ 0.2)} & \textbf{ROC-AUC} & \textbf{Recall} & \textbf{Action}\\
+\midrule
+Validation baseline & -- & 0.852 & 0.644 & --\\
+Stable, 1{,}000 & none & 0.874 & 0.673 & None.\\
+Shifted, 1{,}000 & 5 of 24: age, app-active days, sessions, inflow amount, inflow months & 0.818 & 0.749 & Investigate; keep serving. 42\% flagged instead of 23\%; precision falls to 0.357.\\
+Invalid, 20 & -- & -- & -- & Rejected before scoring (missing \texttt{tenure}, out-of-range values).\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The shifted batch shows why drift is a prompt for investigation rather than automatic retraining: ranking quality stays within tolerance, but the review queue would grow by about 80\% at lower precision, which calls for threshold recalibration. The triggers are fixed in the configuration:
+\begin{itemize}
+  \item \textbf{Drift alert:} any feature with PSI $\geq 0.2$.
+  \item \textbf{Retraining review:} drift in at least 25\% of the features, or drift in two consecutive batches.
+  \item \textbf{Performance alert:} on a labelled batch of at least 200 customers, recall more than 0.10 or ROC-AUC more than 0.05 below the validation baseline.
+  \item \textbf{Input rejection:} a batch that breaks the contract is not scored.
+\end{itemize}
+Nothing retrains automatically; a new model is trained offline, compared on held-out data, approved and published as a new version, with the old one kept for rollback.
 
 % ===================================================================== 7
 \chapter{Recommendations and Conclusion}
@@ -514,17 +581,42 @@ The mean test score is 0.205 against a churn rate of 0.203, and the Brier score 
 
 \textbf{Investment gate.} Finance and Analytics define incremental value as the treatment-minus-control difference in retained contribution, less intervention costs. A launch requires a feasible sample for an agreed minimum detectable effect, a dated outcome, randomisation, capacity and written guardrails. At the current planning assumptions both pilots need more customers than their segments contain (4,360 and 4,920 per arm), so the population, period or detectable effect must be redesigned before authorisation.
 
+\section{Value Scenario: CLV and Retention Cost}
+\label{sec:value}
+The data contains no margin or cost, so value can only be framed as a scenario [\scenario]. \Cref{tab:value} uses the team's planning assumptions: the 1,000 highest-scored customers (10\% of the portfolio) are contacted at 20,000 VND each, 300 of them receive a retention offer worth 300,000 VND, operations and analytics cost 30 million VND, and 10\% is added for contingency. Each customer kept is assumed to be worth 5 million VND in customer lifetime value.
+
+\begin{table}[!htbp]
+\centering
+\caption{Campaign value under three uplift scenarios for 1,000 contacted customers; all inputs are planning assumptions [\scenario].}
+\label{tab:value}
+\small
+\begin{tabular}{lrrr}
+\toprule
+ & \textbf{Conservative} & \textbf{Base} & \textbf{Optimistic}\\
+\midrule
+Retention uplift among contacted customers & 1\% & 3\% & 5\%\\
+Customers kept & 10 & 30 & 50\\
+Value kept (5 million VND each) & 50 & 150 & 250\\
+Campaign cost (million VND) & 154 & 154 & 154\\
+\textbf{Net value (million VND)} & $\mathbf{-104}$ & $\mathbf{-4}$ & $\mathbf{+96}$\\
+Retention cost per customer kept (million VND) & 15.4 & 5.1 & 3.1\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The campaign breaks even at an uplift of 3.1\%, when 31 customers are kept and the retention cost per customer kept equals the assumed CLV. Below that level the bank loses money, which is why the uplift must be measured in a controlled pilot before any rollout, and why the model is used to focus a limited budget on the customers most likely to leave.
+
 \section{Limitations and Ethics}
 \begin{itemize}
   \item The churn label has no date or horizon; scores rank customers who resemble past leavers and must be re-validated on dated outcomes.
-  \item The behaviour extension is simulated and conditioned on static fields; its stability is internal repeatability, and it cannot reveal why customers leave.
+  \item The behaviour extension is simulated and conditioned on static fields; its cash flows are not reconciled with the static balance, its stability is internal repeatability, and it cannot reveal why customers leave.
   \item The timing of the active-member flag and product count relative to exit is unknown; three- and four-product customers (326) may record accounts closing around the exit.
-  \item No cost, margin or treatment outcome exists, so no return on investment is claimed.
-  \item The data is public and pseudonymous; no raw data is committed. Gender and country are excluded from segmentation and treatment selection, and their use in the classifier awaits a Risk and Compliance decision. Scores support a staff review queue and must not be used to deny a customer a product or service.
+  \item No cost, margin or treatment outcome exists; the value scenario rests on planning assumptions, not measured returns.
+  \item The data is public and pseudonymous; no raw data is committed and the deployed services hold only held-out test customers. Gender and country are excluded from segmentation and treatment selection, and their use in the classifier awaits a Risk and Compliance decision. Scores support a staff review queue and must not be used to deny a customer a product or service.
 \end{itemize}
 
 \section{Conclusion}
-This report asked which customers of a digital bank are most likely to leave and how a retention team should respond, and each of the four objectives was met. First, churn is concentrated rather than spread evenly: customers in Germany, customers with a single product, inactive members and customers aged 50 to 60 leave far more often than the rest, and single-product inactive customers alone account for 45\% of exits while making up 25\% of the portfolio. Second, behaviour separates two stable groups, regular digital users and customers with little digital activity, whose churn rates differ by a factor of almost two; because the split largely mirrors the recorded activity flag, its value lies in showing how to approach each group rather than in predicting who will leave. Third, a gradient-boosting model ranks churners well: contacting the 10\% of customers with the highest scores reaches 40\% of all churners, four times as many as random contact. Fourth, these results lead to a staged plan of auditing the data, investigating service problems and testing targeted actions before scaling them.
+This report asked which customers of a digital bank are most likely to leave and how a retention team should respond, and each of the five objectives was met. First, churn is concentrated rather than spread evenly: customers in Germany, customers with a single product, inactive members and customers aged 50 to 60 leave far more often than the rest, and single-product inactive customers alone account for 45\% of exits while making up 25\% of the portfolio. Second, behaviour separates two stable groups, regular digital users and customers with little digital activity, whose churn rates differ by a factor of almost two; because the split largely mirrors the recorded activity flag, its value lies in showing how to approach each group rather than in predicting who will leave. Third, an XGBoost model ranks churners well: contacting the 10\% of customers with the highest scores reaches 40\% of all churners, four times as many as random contact. Fourth, the model runs as a live API and staff dashboard, and a monitor flags data drift and performance loss against defined retraining triggers. Fifth, these results lead to segment-specific retention actions and a staged plan of auditing the data, investigating service problems and testing the actions in a pilot, since a campaign only pays off above an uplift of about 3\%.
 
 The main limitation is the data. The churn label has no date and the behaviour is simulated, so the model identifies customers who resemble past churners but cannot tell when they will leave or why. Future work should use dated customer and service records, review whether gender and country should remain model inputs, and measure the effect of retention actions in a randomised pilot before any large-scale campaign.
 
@@ -532,5 +624,65 @@ The main limitation is the data. The churn label has no date and the behaviour i
 \addcontentsline{toc}{chapter}{References}
 \bibliographystyle{unsrtnat}
 \bibliography{refs}
+
+% ===================================================================== appendix
+\appendix
+\chapter{Data Dictionary}
+\label{app:dictionary}
+\Cref{tab:dict-static} lists the Kaggle fields and \cref{tab:dict-features} the engineered behavioural features. The five raw synthetic tables, with every field's unit, generation rule and validation rule, are documented in \texttt{docs/data\_dictionary\_v3.md}.
+
+{\small
+\begin{longtable}{P{0.21\textwidth}P{0.10\textwidth}P{0.31\textwidth}P{0.28\textwidth}}
+\caption{Static source fields (Kaggle).}\label{tab:dict-static}\\
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Meaning} & \textbf{Use}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Field} & \textbf{Type} & \textbf{Meaning} & \textbf{Use}\\
+\midrule
+\endhead
+\texttt{customer\_id} & string & Pseudonymous customer key & Join key; never a model input\\
+\texttt{credit\_score} & integer & Credit score, 350--850 & Classifier input\\
+\texttt{country} & category & France, Germany or Spain & Classifier input; fairness review; not used for segmentation or treatment\\
+\texttt{gender} & category & Recorded gender & Classifier input under review; fairness only\\
+\texttt{age} & integer & Age in years, 18--92 & Classifier input; fairness review\\
+\texttt{tenure} & integer & Years as a customer, 0--10 & Classifier input\\
+\texttt{balance} & numeric & Account balance, unspecified currency & Classifier input; not a value measure\\
+\texttt{products\_number} & integer & Products held, 1--4 & Classifier input\\
+\texttt{credit\_card} & binary & Holds a credit card & Classifier input\\
+\texttt{active\_member} & binary & Recorded active-member flag & Classifier input; drives the simulated behaviour\\
+\texttt{estimated\_salary} & numeric & Estimated salary, unspecified currency & Classifier input; scales simulated inflows\\
+\texttt{churn} & binary & Customer left the bank (static label) & Target only; stored separately, never used for behaviour or segmentation\\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{P{0.34\textwidth}P{0.11\textwidth}P{0.45\textwidth}}
+\caption{Engineered behavioural features, six simulated months [\synthetic].}\label{tab:dict-features}\\
+\toprule
+\textbf{Feature} & \textbf{RFM role} & \textbf{Definition}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Feature} & \textbf{RFM role} & \textbf{Definition}\\
+\midrule
+\endhead
+\texttt{inflow\_months} & Recency & Months (0--6) with a positive inflow\\
+\texttt{inflow\_trend\_ratio} & Trend & $\log(1+\text{mean inflow, months 4--6}) - \log(1+\text{mean inflow, months 1--3})$; negative means declining\\
+\texttt{transaction\_count\_6m} & Frequency & Card, cash and bill transactions\\
+\texttt{app\_active\_days\_6m} & Frequency & Days with app activity\\
+\texttt{app\_sessions\_6m} & Frequency & App sessions (login frequency)\\
+\texttt{failed\_payments\_6m} & Frequency & Failed payment events\\
+\texttt{transaction\_amount\_6m} & Monetary & Value of all transactions\\
+\texttt{inflow\_6m} & Monetary & Total inbound flow\\
+\texttt{outflow\_6m} & Monetary & Total outbound flow\\
+\texttt{digital\_transaction\_share} & Channel & Share of transactions made in the app\\
+\texttt{cash\_withdrawal\_share} & Channel & Share of transactions that are cash withdrawals\\
+\texttt{service\_cases\_6m} & Service & Service cases opened\\
+\texttt{unresolved\_cases\_6m} & Service & Cases still open at the cutoff\\
+\texttt{unresolved\_case\_share} & Service & Unresolved cases divided by cases opened (0 if none)\\
+\bottomrule
+\end{longtable}
+}
 
 \end{document}

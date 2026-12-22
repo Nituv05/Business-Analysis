@@ -7,16 +7,14 @@
   "behavior_seed": 20261026,
   "split_seed": 2026,
   "segmentation_seed": 20261026,
-  "classifier_tag": "hgb-profile-v1",
+  "classifier_tag": "xgb-profile-v1",
   "classifier_model": {
-    "kind": "hist_gradient_boosting",
+    "kind": "xgboost",
     "feature_set": "profile",
     "params": {
       "learning_rate": 0.03,
-      "max_iter": 150,
-      "max_leaf_nodes": 15,
-      "min_samples_leaf": 20,
-      "l2_regularization": 1.0
+      "max_depth": 3,
+      "scale_pos_weight": 1.0
     }
   },
   "segmenter_tag": "kmeans-k2-v3",

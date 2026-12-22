@@ -1,7 +1,8 @@
 """Classification seam (owner: ML Classification).
 
-`build_model` makes one of four candidate pipelines (dummy prior, class-weighted
-Logistic Regression, Random Forest, histogram gradient boosting). The model
+`build_model` makes one of the candidate pipelines (dummy prior, class-weighted
+Logistic Regression, Random Forest, histogram gradient boosting and, when the
+optional ``xgboost`` package is installed, XGBoost). The model
 comparison in `model_selection` picks one on the validation split; the pipeline
 stage trains the kind and parameters named in the config (`classifier_model`).
 `train_baseline` keeps the Logistic Regression reference. Anything with
@@ -62,7 +63,7 @@ def _preprocessor(columns):
     ])
 
 
-MODEL_KINDS = ("dummy", "logistic_regression", "random_forest", "hist_gradient_boosting")
+MODEL_KINDS = ("dummy", "logistic_regression", "random_forest", "hist_gradient_boosting", "xgboost")
 
 
 def _estimator(kind, params, seed):
@@ -76,6 +77,11 @@ def _estimator(kind, params, seed):
                                          "n_jobs": -1, "random_state": seed, **params})
     if kind == "hist_gradient_boosting":
         return HistGradientBoostingClassifier(**{"random_state": seed, **params})
+    if kind == "xgboost":
+        # Optional dependency: only the model comparison needs it, not the served model.
+        from xgboost import XGBClassifier
+        return XGBClassifier(**{"n_estimators": 300, "subsample": 0.8, "colsample_bytree": 0.8,
+                                "eval_metric": "aucpr", "n_jobs": 1, "random_state": seed, **params})
     raise ValueError(f"Unknown classifier kind {kind!r}; expected one of {MODEL_KINDS}")
 
 
