@@ -3,7 +3,7 @@
 Protocol, in this order:
 
 1. Candidates (dummy prior, Logistic Regression, Random Forest, histogram
-   gradient boosting) are trained on the training split only, for two feature
+   gradient boosting and XGBoost when installed) are trained on the training split only, for two feature
    sets: the 10 Kaggle profile columns and profile + 14 synthetic behaviour
    columns. Each kind has a small parameter grid.
 2. Every candidate is scored on the validation split. The selected model is
@@ -25,6 +25,7 @@ Run after ``churn run``::
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 
@@ -49,9 +50,14 @@ GRID = {
                                 "min_samples_leaf": 20, "l2_regularization": 1.0}
                                for rate in (0.03, 0.1) for leaves in (15, 31) for rounds in (150, 300)],
 }
+if importlib.util.find_spec("xgboost") is not None:
+    # scale_pos_weight ~ negatives/positives (4.0) is XGBoost's class-imbalance weighting.
+    GRID["xgboost"] = [{"learning_rate": rate, "max_depth": depth, "scale_pos_weight": weight}
+                       for rate in (0.03, 0.1) for depth in (3, 5) for weight in (1.0, 4.0)]
 CONTACT_SHARES = (0.05, 0.10, 0.20, 0.30)
 LABELS = {"dummy": "Dummy (prior)", "logistic_regression": "Logistic Regression",
-          "random_forest": "Random Forest", "hist_gradient_boosting": "Gradient boosting"}
+          "random_forest": "Random Forest", "hist_gradient_boosting": "Gradient boosting",
+          "xgboost": "XGBoost"}
 MIN_SUBGROUP_ROWS = 100
 
 

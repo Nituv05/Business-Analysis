@@ -18,7 +18,7 @@ def test_contact_metrics_counts_top_share():
 
 def test_unknown_kind_is_rejected():
     with pytest.raises(ValueError):
-        classification.build_model("xgboost")
+        classification.build_model("unknown_model")
 
 
 def test_comparison_selects_on_validation_and_scores_test_once(demo_dir, tmp_path, monkeypatch):

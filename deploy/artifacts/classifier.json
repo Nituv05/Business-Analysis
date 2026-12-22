@@ -1,9 +1,9 @@
 {
   "contract_version": "2.0",
   "kind": "classifier",
-  "model_version": "classifier-real-90f6625c31bd-hgb-profile-v1",
+  "model_version": "classifier-real-90f6625c31bd-xgb-profile-v1",
   "mode": "real",
-  "estimator": "HistGradientBoostingClassifier",
+  "estimator": "XGBClassifier",
   "feature_columns": [
     "credit_score",
     "country",
@@ -17,24 +17,24 @@
     "estimated_salary"
   ],
   "artifact": "classifier.joblib",
-  "sha256": "0551071900d8fb065177a1f6117bfbd70501ee93d84486f39670ca5950382d7c",
+  "sha256": "31260ff7c80c6d14ce070bacd2360f596fd3ba56c537a6815b9d793d7b63d1dd",
   "sklearn_version": "1.10.0",
   "data_version": "v1-90f6625c31bd-c12d118a",
-  "trained_at": "2026-12-20T16:40:48+00:00",
-  "threshold": 0.27,
+  "trained_at": "2026-12-22T08:48:48+00:00",
+  "threshold": 0.29,
   "segment_map": null,
   "metrics": {
     "val_rows": 2000,
     "val_positives": 407,
-    "val_threshold": 0.27,
-    "val_roc_auc": 0.8514662582459193,
-    "val_pr_auc": 0.6786950645902715,
-    "val_precision": 0.5735930735930735,
-    "val_recall": 0.6511056511056511,
-    "val_f1": 0.6098964326812428,
-    "val_tp": 265,
-    "val_fp": 197,
-    "val_fn": 142,
-    "val_tn": 1396
+    "val_threshold": 0.29,
+    "val_roc_auc": 0.8516852754140889,
+    "val_pr_auc": 0.6859096457966527,
+    "val_precision": 0.5874439461883408,
+    "val_recall": 0.6437346437346437,
+    "val_f1": 0.6143024618991794,
+    "val_tp": 262,
+    "val_fp": 184,
+    "val_fn": 145,
+    "val_tn": 1409
   }
 }

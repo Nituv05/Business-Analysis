@@ -16,7 +16,8 @@ dependencies = [
 [project.optional-dependencies]
 monitoring = ["evidently>=0.7,<0.8"]
 notebook = ["nbconvert>=7,<8", "ipykernel>=6,<8"]
-dev = ["pytest>=8,<9", "ruff>=0.8,<1", "bank-churn-capstone[monitoring,notebook]"]
+xgboost = ["xgboost>=2,<4"]
+dev = ["pytest>=8,<9", "ruff>=0.8,<1", "bank-churn-capstone[monitoring,notebook,xgboost]"]
 
 [project.scripts]
 churn = "churn_capstone.cli:main"

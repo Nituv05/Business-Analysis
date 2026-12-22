@@ -9,29 +9,29 @@
   "baseline_validation": {
     "val_rows": 2000,
     "val_positives": 407,
-    "val_threshold": 0.27,
-    "val_roc_auc": 0.8514662582459193,
-    "val_pr_auc": 0.6786950645902715,
-    "val_precision": 0.5735930735930735,
-    "val_recall": 0.6511056511056511,
-    "val_f1": 0.6098964326812428,
-    "val_tp": 265,
-    "val_fp": 197,
-    "val_fn": 142,
-    "val_tn": 1396
+    "val_threshold": 0.29,
+    "val_roc_auc": 0.8516852754140889,
+    "val_pr_auc": 0.6859096457966527,
+    "val_precision": 0.5874439461883408,
+    "val_recall": 0.6437346437346437,
+    "val_f1": 0.6143024618991794,
+    "val_tp": 262,
+    "val_fp": 184,
+    "val_fn": 145,
+    "val_tn": 1409
   },
   "reference_rows": 6000,
   "batches": [
     {
       "batch_id": "batch_01_stable",
       "model_versions": {
-        "classifier": "classifier-real-90f6625c31bd-hgb-profile-v1",
+        "classifier": "classifier-real-90f6625c31bd-xgb-profile-v1",
         "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
       },
       "status": "scored",
       "rows": 1000,
-      "score_mean": 0.21420789357249287,
-      "flagged_share": 0.252,
+      "score_mean": 0.2156181295728311,
+      "flagged_share": 0.232,
       "segment_share": {
         "segment_high_digital": 0.515,
         "segment_lower_digital": 0.485
@@ -71,16 +71,16 @@
         "metrics": {
           "rows": 1000,
           "positives": 208,
-          "threshold": 0.27,
-          "roc_auc": 0.8804207944832945,
-          "pr_auc": 0.7253800476203749,
-          "precision": 0.5873015873015873,
-          "recall": 0.7115384615384616,
-          "f1": 0.6434782608695652,
-          "tp": 148,
-          "fp": 104,
-          "fn": 60,
-          "tn": 688
+          "threshold": 0.29,
+          "roc_auc": 0.8741744366744366,
+          "pr_auc": 0.7130532658539807,
+          "precision": 0.603448275862069,
+          "recall": 0.6730769230769231,
+          "f1": 0.6363636363636364,
+          "tp": 140,
+          "fp": 92,
+          "fn": 68,
+          "tn": 700
         }
       },
       "alerts": [],
@@ -90,13 +90,13 @@
     {
       "batch_id": "batch_02_shifted",
       "model_versions": {
-        "classifier": "classifier-real-90f6625c31bd-hgb-profile-v1",
+        "classifier": "classifier-real-90f6625c31bd-xgb-profile-v1",
         "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
       },
       "status": "scored",
       "rows": 1000,
-      "score_mean": 0.3231890122747893,
-      "flagged_share": 0.433,
+      "score_mean": 0.3265810007285327,
+      "flagged_share": 0.417,
       "segment_share": {
         "segment_high_digital": 0.502,
         "segment_lower_digital": 0.498
@@ -142,16 +142,16 @@
         "metrics": {
           "rows": 1000,
           "positives": 199,
-          "threshold": 0.27,
-          "roc_auc": 0.8175835482029373,
-          "pr_auc": 0.6104997310189085,
-          "precision": 0.3556581986143187,
-          "recall": 0.7738693467336684,
-          "f1": 0.4873417721518987,
-          "tp": 154,
-          "fp": 279,
-          "fn": 45,
-          "tn": 522
+          "threshold": 0.29,
+          "roc_auc": 0.8184053852282637,
+          "pr_auc": 0.6129918390018864,
+          "precision": 0.35731414868105515,
+          "recall": 0.7487437185929648,
+          "f1": 0.4837662337662338,
+          "tp": 149,
+          "fp": 268,
+          "fn": 50,
+          "tn": 533
         }
       },
       "alerts": [
@@ -163,7 +163,7 @@
     {
       "batch_id": "batch_03_invalid",
       "model_versions": {
-        "classifier": "classifier-real-90f6625c31bd-hgb-profile-v1",
+        "classifier": "classifier-real-90f6625c31bd-xgb-profile-v1",
         "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
       },
       "status": "rejected_invalid_input",

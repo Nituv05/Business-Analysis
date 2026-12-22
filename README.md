@@ -60,11 +60,11 @@ Live links (Render free plan; the first request after 15 idle minutes takes abou
 
 | Component | Result |
 | --- | --- |
-| Classifier: gradient boosting (`HistGradientBoostingClassifier`) on the 10 profile columns, selected from 4 model kinds × 2 feature sets | validation: ROC-AUC 0.851, PR-AUC 0.679; locked test: ROC-AUC 0.867, PR-AUC 0.698; contacting the top 10% reaches 40% of churners at 82% precision (lift 4.0×) |
-| Segmenter: K-Means k=2 on behaviour only | silhouette 0.40; static churn 14.4% (Established digital routine) vs 27.0% (Thin digital relationship) |
+| Classifier: XGBoost (`XGBClassifier`) on the 10 profile columns, selected from 5 model kinds (dummy, Logistic Regression, Random Forest, HistGradientBoosting, XGBoost) × 2 feature sets, 50 candidates | validation: ROC-AUC 0.852, PR-AUC 0.686; locked test: ROC-AUC 0.865, PR-AUC 0.696; contacting the top 10% reaches 40% of churners at 82% precision (lift 4.0×) |
+| Segmenter: K-Means k=2 on behaviour only | silhouette 0.384 on all 10,000 customers (0.40 for the served model fitted on the 6,000 training customers); static churn 14.4% (Established digital routine) vs 27.0% (Thin digital relationship) |
 | Monitoring | stable batch: no alerts; shifted batch: 5 of 24 features drifted; invalid batch rejected |
 
-Model comparison and locked test evaluation: `python -m churn_capstone.model_selection` (after `churn run`) writes `reports/classification/`. The 14 synthetic behaviour columns do not improve the classifier (validation PR-AUC 0.669 with them, 0.679 without), so the served model uses the profile columns only.
+Model comparison and locked test evaluation: `python -m churn_capstone.model_selection` (after `churn run`) writes `reports/classification/`. The 14 synthetic behaviour columns do not improve the classifier (XGBoost validation PR-AUC 0.673 with them, 0.686 without), so the served model uses the profile columns only. XGBoost is an optional dependency (`pip install -e '.[xgboost]'`, included in `[dev]`); the Docker image installs `xgboost-cpu`.
 
 ## Structure
 
