@@ -24,12 +24,17 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from .feature_engineering import DERIVED_COLUMNS, ProfileDeriver
 from .contracts import (
     CATEGORICAL_COLUMNS, FEATURE_COLUMNS, PROFILE_COLUMNS, RiskRow, feature_frame, validate_table,
 )
 
 CLASSIFIER_FEATURES = FEATURE_COLUMNS
-FEATURE_SETS = {"profile": PROFILE_COLUMNS, "profile_behaviour": FEATURE_COLUMNS}
+# Feature sets name the *input* columns. "profile_derived" sends the same 10
+# profile fields through ProfileDeriver inside the pipeline.
+FEATURE_SETS = {"profile": PROFILE_COLUMNS, "profile_derived": PROFILE_COLUMNS,
+                "profile_behaviour": FEATURE_COLUMNS}
+DERIVED_FEATURE_SETS = frozenset({"profile_derived"})
 
 
 class Classifier(Protocol):
@@ -85,16 +90,22 @@ def _estimator(kind, params, seed):
     raise ValueError(f"Unknown classifier kind {kind!r}; expected one of {MODEL_KINDS}")
 
 
-def build_model(kind="logistic_regression", params=None, columns=CLASSIFIER_FEATURES, seed=42):
-    """Unfitted pipeline: train-only preprocessing followed by the chosen estimator."""
-    return Pipeline([("preprocess", _preprocessor(columns)), ("model", _estimator(kind, params, seed))])
+def build_model(kind="logistic_regression", params=None, columns=CLASSIFIER_FEATURES, seed=42,
+                derived=False):
+    """Unfitted pipeline: optional derived features, train-only preprocessing, then the estimator."""
+    steps = []
+    if derived:
+        steps.append(("derive", ProfileDeriver()))
+        columns = tuple(columns) + DERIVED_COLUMNS
+    steps += [("preprocess", _preprocessor(columns)), ("model", _estimator(kind, params, seed))]
+    return Pipeline(steps)
 
 
 def train_model(train_features, train_labels, kind="logistic_regression", params=None,
-                columns=CLASSIFIER_FEATURES, seed=42):
+                columns=CLASSIFIER_FEATURES, seed=42, derived=False):
     """Fit a candidate on training rows; labels are aligned by customer ID."""
     y = _aligned_labels(train_features, train_labels)
-    model = build_model(kind, params, columns, seed)
+    model = build_model(kind, params, columns, seed, derived)
     model.fit(feature_frame(train_features, columns), y)
     return model
 

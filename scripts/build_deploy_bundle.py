@@ -4,7 +4,10 @@ Usage: python scripts/build_deploy_bundle.py [artifacts/project]
 
 The hosted app needs no raw data: it serves the verified bundles and a lookup
 table of held-out test customers (public Kaggle profiles + synthetic behaviour).
-Rebuild after every retrain; commit the result together with the model change.
+Rebuild after every retrain, only once the challenger gate has passed
+(scripts/challenger_check.py), and commit the result together with the model
+change. deploy/model_registry.json records the production version; the
+previous one is marked retired and stays recoverable from git history.
 """
 import shutil
 import sys
@@ -13,13 +16,14 @@ from pathlib import Path
 from churn_capstone.contracts import FeatureRow, SplitRow, read_table
 from churn_capstone.features import subset
 from churn_capstone.integration import load_runtime
+from churn_capstone.lifecycle import update_registry
 
 FILES = ("classifier.json", "classifier.joblib", "segmenter.json", "segmenter.joblib",
          "segment_profiles.csv", "segment_summary.csv", "classifier_metrics.json",
-         "prediction_metadata.json", "eda_summary.json")
+         "prediction_metadata.json", "eda_summary.json", "ood_profile.json")
 
 
-def main(source="artifacts/project", target="deploy/artifacts"):
+def main(source="artifacts/project", target="deploy/artifacts", note=""):
     source, target = Path(source), Path(target)
     runtime = load_runtime(source)
     if runtime["mode"] != "real":
@@ -40,8 +44,11 @@ def main(source="artifacts/project", target="deploy/artifacts"):
     scored = pd.read_csv(predictions, dtype={"customer_id": "string"})
     scored.loc[scored.customer_id.isin(lookup.customer_id)].to_csv(
         target / "predictions.csv", index=False)
-    load_runtime(target)  # the copied set must load on its own
-    print(f"Deploy bundle ready: {target} ({len(lookup)} lookup customers)")
+    served = load_runtime(target)  # the copied set must load on its own
+    registry = update_registry(target.parent / "model_registry.json", served["manifests"]["classifier"],
+                               note=note)
+    print(f"Deploy bundle ready: {target} ({len(lookup)} lookup customers); "
+          f"production model {registry[-1]['model_version']}")
 
 
 if __name__ == "__main__":

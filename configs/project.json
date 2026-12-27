@@ -24,6 +24,9 @@
     "drifted_share_for_review": 0.25,
     "min_labeled_rows": 200,
     "recall_tolerance": 0.1,
-    "roc_auc_tolerance": 0.05
+    "roc_auc_tolerance": 0.05,
+    "ood_share_alert": 0.05,
+    "flagged_share_tolerance": 0.1,
+    "churn_rate_tolerance": 0.05
   }
 }

@@ -26,6 +26,26 @@
         "segment_name": {
           "title": "Segment Name",
           "type": "string"
+        },
+        "ood": {
+          "title": "Ood",
+          "type": "boolean"
+        },
+        "ood_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ood Reasons",
+          "type": "array"
+        },
+        "route": {
+          "enum": [
+            "retention_queue",
+            "manual_review",
+            "no_action"
+          ],
+          "title": "Route",
+          "type": "string"
         }
       },
       "required": [
@@ -33,7 +53,10 @@
         "risk_score",
         "at_risk",
         "segment_id",
-        "segment_name"
+        "segment_name",
+        "ood",
+        "ood_reasons",
+        "route"
       ],
       "title": "Prediction",
       "type": "object"
@@ -64,6 +87,17 @@
       "title": "Threshold",
       "type": "number"
     },
+    "ood_share": {
+      "title": "Ood Share",
+      "type": "number"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
     "predictions": {
       "items": {
         "$ref": "#/$defs/Prediction"
@@ -77,6 +111,8 @@
     "contract_version",
     "model_versions",
     "threshold",
+    "ood_share",
+    "warnings",
     "predictions"
   ],
   "title": "PredictResponse",

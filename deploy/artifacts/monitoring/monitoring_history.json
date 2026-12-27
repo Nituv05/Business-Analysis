@@ -4,7 +4,10 @@
     "drifted_share_for_review": 0.25,
     "min_labeled_rows": 200,
     "recall_tolerance": 0.1,
-    "roc_auc_tolerance": 0.05
+    "roc_auc_tolerance": 0.05,
+    "ood_share_alert": 0.05,
+    "flagged_share_tolerance": 0.1,
+    "churn_rate_tolerance": 0.05
   },
   "baseline_validation": {
     "val_rows": 2000,
@@ -21,6 +24,11 @@
     "val_tn": 1409
   },
   "reference_rows": 6000,
+  "reference": {
+    "score_mean": 0.20354655367749122,
+    "flagged_share": 0.22216666666666668,
+    "churn_rate": 0.2035
+  },
   "batches": [
     {
       "batch_id": "batch_01_stable",
@@ -32,6 +40,19 @@
       "rows": 1000,
       "score_mean": 0.2156181295728311,
       "flagged_share": 0.232,
+      "ood_share": 0.007,
+      "ood_examples": [
+        "unusual combination of values (distance 9.6 > 9.1)",
+        "unusual combination of values (distance 9.8 > 9.1)",
+        "unusual combination of values (distance 9.5 > 9.1)",
+        "unusual combination of values (distance 9.4 > 9.1)",
+        "unusual combination of values (distance 9.7 > 9.1)"
+      ],
+      "routes": {
+        "no_action": 765,
+        "retention_queue": 228,
+        "manual_review": 7
+      },
       "segment_share": {
         "segment_high_digital": 0.515,
         "segment_lower_digital": 0.485
@@ -97,6 +118,19 @@
       "rows": 1000,
       "score_mean": 0.3265810007285327,
       "flagged_share": 0.417,
+      "ood_share": 0.007,
+      "ood_examples": [
+        "unusual combination of values (distance 9.3 > 9.1)",
+        "unusual combination of values (distance 10.3 > 9.1)",
+        "unusual combination of values (distance 10.1 > 9.1)",
+        "unusual combination of values (distance 9.6 > 9.1)",
+        "unusual combination of values (distance 9.5 > 9.1)"
+      ],
+      "routes": {
+        "no_action": 583,
+        "retention_queue": 410,
+        "manual_review": 7
+      },
       "segment_share": {
         "segment_high_digital": 0.502,
         "segment_lower_digital": 0.498
@@ -155,7 +189,8 @@
         }
       },
       "alerts": [
-        "feature_drift"
+        "feature_drift",
+        "prediction_shift"
       ],
       "action": "Investigate drifted features; keep serving the current model.",
       "evidently_report": "evidently_batch_02_shifted.html"
@@ -173,6 +208,160 @@
         "schema_or_value_violation"
       ],
       "action": "Fix the feed; batch not scored."
+    },
+    {
+      "batch_id": "batch_04_concept_drift",
+      "model_versions": {
+        "classifier": "classifier-real-90f6625c31bd-xgb-profile-v1",
+        "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
+      },
+      "status": "scored",
+      "rows": 1000,
+      "score_mean": 0.19462566885910929,
+      "flagged_share": 0.21,
+      "ood_share": 0.004,
+      "ood_examples": [
+        "unusual combination of values (distance 9.2 > 9.1)",
+        "unusual combination of values (distance 9.2 > 9.1)",
+        "estimated_salary=11.58 below training minimum 90.07",
+        "unusual combination of values (distance 9.3 > 9.1)"
+      ],
+      "routes": {
+        "no_action": 790,
+        "retention_queue": 206,
+        "manual_review": 4
+      },
+      "segment_share": {
+        "segment_high_digital": 0.544,
+        "segment_lower_digital": 0.456
+      },
+      "drift": {
+        "drifted_features": [],
+        "drifted_share": 0.0,
+        "psi": {
+          "credit_score": 0.0127,
+          "country": 0.0022,
+          "gender": 0.0014,
+          "age": 0.007,
+          "tenure": 0.0099,
+          "balance": 0.0118,
+          "products_number": 0.0006,
+          "credit_card": 0.0003,
+          "active_member": 0.0016,
+          "estimated_salary": 0.0195,
+          "transaction_count_6m": 0.0101,
+          "transaction_amount_6m": 0.0168,
+          "digital_transaction_share": 0.0088,
+          "cash_withdrawal_share": 0.0091,
+          "app_active_days_6m": 0.0074,
+          "app_sessions_6m": 0.0093,
+          "failed_payments_6m": 0.0003,
+          "inflow_6m": 0.012,
+          "inflow_months": 0.0119,
+          "outflow_6m": 0.0189,
+          "service_cases_6m": 0.0007,
+          "unresolved_cases_6m": 0.0018,
+          "inflow_trend_ratio": 0.0091,
+          "unresolved_case_share": 0.0024
+        }
+      },
+      "performance": {
+        "status": "evaluated",
+        "metrics": {
+          "rows": 1000,
+          "positives": 279,
+          "threshold": 0.29,
+          "roc_auc": 0.7124438876709469,
+          "pr_auc": 0.5945762621384881,
+          "precision": 0.6047619047619047,
+          "recall": 0.4551971326164875,
+          "f1": 0.5194274028629857,
+          "tp": 127,
+          "fp": 83,
+          "fn": 152,
+          "tn": 638
+        }
+      },
+      "alerts": [
+        "label_shift",
+        "recall_below_guardrail",
+        "roc_auc_below_guardrail",
+        "concept_drift_suspected"
+      ],
+      "action": "Retraining review: performance fell while the inputs look like the training data, so the input-outcome relationship has changed (concept drift). Retrain on recent labelled customers and re-select the threshold.",
+      "evidently_report": "evidently_batch_04_concept_drift.html"
+    },
+    {
+      "batch_id": "batch_05_out_of_distribution",
+      "model_versions": {
+        "classifier": "classifier-real-90f6625c31bd-xgb-profile-v1",
+        "segmenter": "segmenter-real-90f6625c31bd-kmeans-k2-v3"
+      },
+      "status": "scored",
+      "rows": 200,
+      "score_mean": 0.26736511444672945,
+      "flagged_share": 0.37,
+      "ood_share": 1.0,
+      "ood_examples": [
+        "balance=2,964,014 above training maximum 238,388",
+        "unusual combination of values (distance 48.7 > 9.1)",
+        "balance=2,040,345 above training maximum 238,388",
+        "unusual combination of values (distance 33.7 > 9.1)",
+        "balance=1,405,178 above training maximum 238,388"
+      ],
+      "routes": {
+        "manual_review": 200
+      },
+      "segment_share": {
+        "segment_high_digital": 0.535,
+        "segment_lower_digital": 0.465
+      },
+      "drift": {
+        "drifted_features": [
+          "credit_score",
+          "age",
+          "balance",
+          "estimated_salary"
+        ],
+        "drifted_share": 0.16666666666666666,
+        "psi": {
+          "credit_score": 0.2987,
+          "country": 0.0212,
+          "gender": 0.0033,
+          "age": 0.3179,
+          "tenure": 0.069,
+          "balance": 0.37,
+          "products_number": 0.0096,
+          "credit_card": 0.0056,
+          "active_member": 0.001,
+          "estimated_salary": 0.446,
+          "transaction_count_6m": 0.0185,
+          "transaction_amount_6m": 0.0739,
+          "digital_transaction_share": 0.0411,
+          "cash_withdrawal_share": 0.0407,
+          "app_active_days_6m": 0.0436,
+          "app_sessions_6m": 0.1139,
+          "failed_payments_6m": 0.0,
+          "inflow_6m": 0.0355,
+          "inflow_months": 0.0213,
+          "outflow_6m": 0.0816,
+          "service_cases_6m": 0.0,
+          "unresolved_cases_6m": 0.0015,
+          "inflow_trend_ratio": 0.0586,
+          "unresolved_case_share": 0.0034
+        }
+      },
+      "performance": {
+        "status": "waiting_for_labels",
+        "metrics": null
+      },
+      "alerts": [
+        "feature_drift",
+        "ood_share_high",
+        "prediction_shift"
+      ],
+      "action": "Check the feed and the customer base: many customers are outside the training data; they are routed to manual review, not to the automatic queue.",
+      "evidently_report": "evidently_batch_05_out_of_distribution.html"
     }
   ]
 }

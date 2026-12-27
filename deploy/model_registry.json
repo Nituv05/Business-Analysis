@@ -1,0 +1,43 @@
+[
+  {
+    "model_version": "classifier-real-90f6625c31bd-lr-baseline-v1",
+    "estimator": "LogisticRegression",
+    "data_version": "v1-90f6625c31bd-c12d118a",
+    "trained_at": "2026-12-18T03:48:04+00:00",
+    "threshold": 0.51,
+    "val_roc_auc": 0.767,
+    "val_pr_auc": 0.488,
+    "status": "retired",
+    "deployed_at": "2026-12-18",
+    "commit": "cb0adb0",
+    "note": "First real bundle: class-weighted Logistic Regression on profile + behaviour.",
+    "retired_at": "2026-12-20"
+  },
+  {
+    "model_version": "classifier-real-90f6625c31bd-hgb-profile-v1",
+    "estimator": "HistGradientBoostingClassifier",
+    "data_version": "v1-90f6625c31bd-c12d118a",
+    "trained_at": "2026-12-20T16:40:48+00:00",
+    "threshold": 0.27,
+    "val_roc_auc": 0.851,
+    "val_pr_auc": 0.679,
+    "status": "retired",
+    "deployed_at": "2026-12-20",
+    "commit": "b6ce679",
+    "note": "Won the 34-candidate comparison on validation PR-AUC.",
+    "retired_at": "2026-12-22"
+  },
+  {
+    "model_version": "classifier-real-90f6625c31bd-xgb-profile-v1",
+    "estimator": "XGBClassifier",
+    "data_version": "v1-90f6625c31bd-c12d118a",
+    "trained_at": "2026-12-22T08:48:48+00:00",
+    "threshold": 0.29,
+    "val_roc_auc": 0.852,
+    "val_pr_auc": 0.686,
+    "status": "production",
+    "deployed_at": "2026-12-22",
+    "commit": "8ef3aff",
+    "note": "XGBoost added to the comparison; won on validation PR-AUC (50 candidates)."
+  }
+]
