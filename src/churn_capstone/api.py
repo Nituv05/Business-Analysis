@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import Field, model_validator
 
 from .contracts import CONTRACT_VERSION, FeatureRow, RiskRow, Row
-from .integration import load_runtime, predict
+from .integration import load_runtime, score_with_policy
 
 
 class PredictRequest(Row):
@@ -28,6 +28,9 @@ class Prediction(RiskRow):
     at_risk: bool
     segment_id: str
     segment_name: str
+    ood: bool
+    ood_reasons: list[str]
+    route: Literal["retention_queue", "manual_review", "no_action"]
 
 
 class PredictResponse(Row):
@@ -35,7 +38,12 @@ class PredictResponse(Row):
     contract_version: str
     model_versions: dict[str, str]
     threshold: float
+    ood_share: float
+    warnings: list[str]
     predictions: list[Prediction]
+
+
+OOD_SHARE_WARNING = 0.05  # same limit as the monitoring policy
 
 
 def default_artifact_dir():
@@ -62,8 +70,14 @@ def create_app(artifact_dir=None):
     @app.get("/health")
     def health(request: Request):
         runtime = request.app.state.runtime
+        manifest = runtime["manifests"]["classifier"]
+        ood = runtime["ood_profile"]
         return dict(status="ready", mode=runtime["mode"], contract_version=CONTRACT_VERSION,
-                    model_versions=runtime["versions"], threshold=runtime["threshold"])
+                    model_versions=runtime["versions"], threshold=runtime["threshold"],
+                    trained_at=manifest["trained_at"], data_version=manifest["data_version"],
+                    ood_check={"training_rows": ood["rows"], "range_columns": len(ood["ranges"]),
+                               "distance_threshold": round(ood["distance_threshold"], 3),
+                               "policy": "OOD customers are scored but routed to manual review"})
 
     @app.post("/predict", response_model=PredictResponse)
     def predict_batch(body: PredictRequest, request: Request):
@@ -71,16 +85,21 @@ def create_app(artifact_dir=None):
         frame = pd.DataFrame([row.model_dump() for row in body.customers])
         frame["customer_id"] = frame.customer_id.astype("string")
         try:
-            output = predict(frame, runtime["classifier"], runtime["segmenter"], runtime["profiles"])
+            output = score_with_policy(frame, runtime)
         except ValueError as error:
             # Input was validated; this indicates a broken model/contract, not a user error.
             raise HTTPException(500, "Model output violated the integration contract") from error
         names = runtime["profiles"].set_index("segment_id").segment_name
-        output["at_risk"] = output.risk_score >= runtime["threshold"]
         output["segment_name"] = output.segment_id.map(names)
+        ood_share = float(output.ood.mean())
+        warnings = []
+        if ood_share > OOD_SHARE_WARNING:
+            warnings.append(f"{ood_share:.0%} of customers are outside the training data; "
+                            "check the feed before acting on this batch.")
         return dict(mode=runtime["mode"], contract_version=CONTRACT_VERSION,
                     model_versions=runtime["versions"], threshold=runtime["threshold"],
-                    predictions=output.to_dict("records"))
+                    ood_share=ood_share, warnings=warnings,
+                    predictions=output.drop(columns="ood_distance").to_dict("records"))
 
     return app
 

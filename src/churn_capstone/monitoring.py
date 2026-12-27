@@ -5,6 +5,16 @@ model is trained. Incoming batches never overwrite it. Each batch is validated,
 scored, compared with the reference (PSI) and, once labels arrive, evaluated.
 Triggers recommend investigation or a retraining review; nothing retrains
 automatically.
+
+Shift types and how each is detected (see docs/model_lifecycle.md):
+
+- covariate shift (who the customers are changes): feature PSI, Evidently;
+- out-of-distribution inputs (values never seen in training): OOD share;
+- prediction shift (the model's output changes): flagged share vs reference;
+- label / prior shift (the churn rate itself changes): labelled churn rate vs
+  the validation base rate, once labels arrive;
+- concept drift (same inputs, different outcome): labelled performance drops
+  while the inputs show no broad drift.
 """
 import hashlib
 import json
@@ -15,7 +25,7 @@ import pandas as pd
 
 from .classification import evaluate
 from .contracts import CATEGORICAL_COLUMNS, FEATURE_COLUMNS, FeatureRow, LabelRow, read_table, validate_table
-from .integration import predict, write_json
+from .integration import predict, score_with_policy, write_json
 
 DEFAULT_POLICY = {
     "psi_threshold": 0.2,          # feature-level investigation trigger (common PSI convention)
@@ -23,6 +33,9 @@ DEFAULT_POLICY = {
     "min_labeled_rows": 200,       # do not judge performance on smaller labelled batches
     "recall_tolerance": 0.10,      # absolute drop below validation recall
     "roc_auc_tolerance": 0.05,     # absolute drop below validation ROC-AUC
+    "ood_share_alert": 0.05,       # OOD customers in a batch (about 0.5% expected by design)
+    "flagged_share_tolerance": 0.10,  # absolute change in the share flagged at the threshold
+    "churn_rate_tolerance": 0.05,  # absolute change in the labelled churn rate (label shift)
 }
 
 
@@ -109,9 +122,15 @@ def make_batches(directory, test_features, test_labels, seed=7):
 
     stable: unchanged held-out customers. shifted: older, less digitally active
     customers with fewer inflow months (a plausible disengagement scenario).
-    invalid: broken values a real feed could send. Labels for stable/shifted are
-    the static source labels of the same customers, written separately to model
-    delayed arrival; they are simulated monitoring outcomes, not live performance.
+    invalid: broken values a real feed could send. concept_drift: the second
+    half's customers *unchanged*, but 35% of the active two-product
+    non-churners now leave (for example a competitor targets loyal customers),
+    so inputs look normal while outcomes change. out_of_distribution: valid
+    values outside the training ranges (very large balances, credit scores
+    below 350, ages above 92, zero salary), with no labels yet. Labels are the
+    static source labels of the same customers (altered only in the concept
+    drift scenario), written separately to model delayed arrival; they are
+    simulated monitoring outcomes, not live performance.
     """
     rng = np.random.default_rng(seed)
     order = rng.permutation(len(test_features))
@@ -140,6 +159,26 @@ def make_batches(directory, test_features, test_labels, seed=7):
     folder.mkdir(parents=True, exist_ok=True)
     invalid.to_csv(folder / "features.csv", index=False)
 
+    concept = test_features.iloc[order[half:]].reset_index(drop=True)
+    concept_labels = concept[["customer_id"]].merge(test_labels, on="customer_id", validate="one_to_one")
+    loyal = concept.active_member.eq(1).to_numpy() & concept.products_number.eq(2).to_numpy()
+    newly_lost = loyal & concept_labels.churn.eq(0).to_numpy() & (rng.random(len(concept)) < 0.35)
+    concept_labels.loc[newly_lost, "churn"] = 1
+    folder = root / "batch_04_concept_drift"
+    folder.mkdir(parents=True, exist_ok=True)
+    validate_table(concept, FeatureRow).to_csv(folder / "features.csv", index=False)
+    concept_labels.to_csv(folder / "labels.csv", index=False)
+
+    unusual = stable.head(200).copy()
+    blocks = np.array_split(np.arange(len(unusual)), 4)
+    unusual.loc[blocks[0], "balance"] = unusual.loc[blocks[0], "balance"].clip(lower=50_000) * 20
+    unusual.loc[blocks[1], "credit_score"] = 300 + (unusual.loc[blocks[1], "credit_score"] % 50)
+    unusual.loc[blocks[2], "age"] = 93 + (unusual.loc[blocks[2], "age"] % 8)
+    unusual.loc[blocks[3], "estimated_salary"] = 0.0
+    folder = root / "batch_05_out_of_distribution"
+    folder.mkdir(parents=True, exist_ok=True)
+    validate_table(unusual, FeatureRow).to_csv(folder / "features.csv", index=False)
+
 
 def evidently_report(reference, current, path):
     """Save an Evidently data-drift HTML report for one batch."""
@@ -159,6 +198,10 @@ def run_monitoring(directory, runtime, policy=None, *, with_evidently=True):
     reference = load_reference(directory, versions["classifier"])
     baseline = runtime["manifests"]["classifier"]["metrics"]
     threshold = runtime["threshold"]
+    reference_scores = predict(reference, runtime["classifier"], runtime["segmenter"], runtime["profiles"])
+    reference_stats = {"score_mean": float(reference_scores.risk_score.mean()),
+                       "flagged_share": float((reference_scores.risk_score >= threshold).mean()),
+                       "churn_rate": baseline["val_positives"] / baseline["val_rows"]}
     out = directory / "monitoring"
     out.mkdir(parents=True, exist_ok=True)
     history = []
@@ -174,16 +217,21 @@ def run_monitoring(directory, runtime, policy=None, *, with_evidently=True):
                          alerts=["schema_or_value_violation"], action="Fix the feed; batch not scored.")
             history.append(entry)
             continue
-        predictions = predict(current, runtime["classifier"], runtime["segmenter"], runtime["profiles"])
+        predictions = score_with_policy(current, runtime)
         drift = drift_report(reference, current, policy["psi_threshold"])
         labels_path = folder / "labels.csv"
         labels = read_table(labels_path, LabelRow) if labels_path.exists() else None
         performance = performance_report(predictions, labels, threshold)
-        alerts, action = _triggers(drift, performance, baseline, policy)
+        flagged_share = float((predictions.risk_score >= threshold).mean())
+        ood_share = float(predictions.ood.mean())
+        signals = {"ood_share": ood_share, "flagged_share": flagged_share}
+        alerts, action = _triggers(drift, performance, baseline, policy, signals, reference_stats)
         entry.update(
             status="scored", rows=len(current),
             score_mean=float(predictions.risk_score.mean()),
-            flagged_share=float((predictions.risk_score >= threshold).mean()),
+            flagged_share=flagged_share, ood_share=ood_share,
+            ood_examples=[r for reasons in predictions.ood_reasons for r in reasons][:5],
+            routes=predictions.route.value_counts().to_dict(),
             segment_share=predictions.segment_id.value_counts(normalize=True).round(4).to_dict(),
             drift={"drifted_features": drift["drifted_features"],
                    "drifted_share": drift["drifted_share"],
@@ -197,25 +245,43 @@ def run_monitoring(directory, runtime, policy=None, *, with_evidently=True):
         history.append(entry)
     _escalate_consecutive_drift(history)
     summary = {"policy": policy, "baseline_validation": baseline, "reference_rows": len(reference),
-               "batches": history}
+               "reference": reference_stats, "batches": history}
     write_json(out / "monitoring_history.json", summary)
     return summary
 
 
-def _triggers(drift, performance, baseline, policy):
+def _triggers(drift, performance, baseline, policy, signals=None, reference=None):
     alerts = []
+    signals, reference = signals or {}, reference or {}
     if drift["investigation_required"]:
         alerts.append("feature_drift")
     if drift["drifted_share"] >= policy["drifted_share_for_review"]:
         alerts.append("broad_drift")
+    if signals.get("ood_share", 0) >= policy["ood_share_alert"]:
+        alerts.append("ood_share_high")
+    if ("flagged_share" in signals and "flagged_share" in reference
+            and abs(signals["flagged_share"] - reference["flagged_share"]) >= policy["flagged_share_tolerance"]):
+        alerts.append("prediction_shift")
     metrics = performance.get("metrics")
     if metrics and metrics["rows"] >= policy["min_labeled_rows"]:
+        if ("churn_rate" in reference and abs(metrics["positives"] / metrics["rows"] - reference["churn_rate"])
+                >= policy["churn_rate_tolerance"]):
+            alerts.append("label_shift")
         if metrics["recall"] < baseline.get("val_recall", 0) - policy["recall_tolerance"]:
             alerts.append("recall_below_guardrail")
         if metrics["roc_auc"] < baseline.get("val_roc_auc", 0) - policy["roc_auc_tolerance"]:
             alerts.append("roc_auc_below_guardrail")
-    if {"recall_below_guardrail", "roc_auc_below_guardrail"} & set(alerts):
+    breached = {"recall_below_guardrail", "roc_auc_below_guardrail"} & set(alerts)
+    if breached and "broad_drift" not in alerts:
+        alerts.append("concept_drift_suspected")
+        action = ("Retraining review: performance fell while the inputs look like the training data, "
+                  "so the input-outcome relationship has changed (concept drift). Retrain on recent "
+                  "labelled customers and re-select the threshold.")
+    elif breached:
         action = "Retraining review: performance guardrail breached on a sufficiently large labelled batch."
+    elif "ood_share_high" in alerts:
+        action = ("Check the feed and the customer base: many customers are outside the training data; "
+                  "they are routed to manual review, not to the automatic queue.")
     elif "broad_drift" in alerts:
         action = "Investigate drift now; retraining review if labelled performance confirms impact."
     elif alerts:

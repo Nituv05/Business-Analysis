@@ -6,27 +6,38 @@
     "segmenter": "segmenter-demo-46a64e938d52-kmeans-k2-v3"
   },
   "threshold": 0.14,
+  "ood_share": 0.0,
+  "warnings": [],
   "predictions": [
     {
       "customer_id": "DEMO00000",
       "risk_score": 0.1456572473369258,
       "at_risk": true,
       "segment_id": "segment_high_digital",
-      "segment_name": "Established digital routine"
+      "segment_name": "Established digital routine",
+      "ood": false,
+      "ood_reasons": [],
+      "route": "retention_queue"
     },
     {
       "customer_id": "DEMO00001",
       "risk_score": 0.023516751966933397,
       "at_risk": false,
       "segment_id": "segment_high_digital",
-      "segment_name": "Established digital routine"
+      "segment_name": "Established digital routine",
+      "ood": false,
+      "ood_reasons": [],
+      "route": "no_action"
     },
     {
       "customer_id": "DEMO00002",
       "risk_score": 0.020650998401402065,
       "at_risk": false,
       "segment_id": "segment_high_digital",
-      "segment_name": "Established digital routine"
+      "segment_name": "Established digital routine",
+      "ood": false,
+      "ood_reasons": [],
+      "route": "no_action"
     }
   ]
 }

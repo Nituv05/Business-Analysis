@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, classification, data, features, monitoring, preprocessing, segmentation
+from . import analysis, classification, data, features, monitoring, ood, preprocessing, segmentation
 from .bundles import save_bundle
 from .contracts import CONTRACT_VERSION, FeatureRow, LabelRow, SplitRow, read_table
 from .integration import load_runtime, predict, write_json
@@ -71,9 +71,11 @@ def run_stage(stage, directory, config):
         return
     if stage == "classifier":
         spec = config.get("classifier_model", {"kind": "logistic_regression"})
-        columns = classification.FEATURE_SETS[spec.get("feature_set", "profile_behaviour")]
+        feature_set = spec.get("feature_set", "profile_behaviour")
+        columns = classification.FEATURE_SETS[feature_set]
         model = classification.train_model(train, labels, spec["kind"], spec.get("params"), columns,
-                                           seed=config["seed"])
+                                           seed=config["seed"],
+                                           derived=feature_set in classification.DERIVED_FEATURE_SETS)
         y_valid = classification._aligned_labels(valid, labels)
         scores = classification.score(model, valid, columns)
         threshold = classification.choose_threshold(y_valid, scores)
@@ -83,6 +85,7 @@ def run_stage(stage, directory, config):
                     feature_columns=columns, data_version=data_version,
                     threshold=threshold, metrics={f"val_{k}": v for k, v in metrics.items()})
         monitoring.freeze_reference(directory, train, version)
+        ood.save_ood_profile(directory, ood.fit_ood_profile(train, version))
         write_json(directory / "classifier_metrics.json", {
             "split": "validation", "model_version": version, "metrics": metrics,
             "note": "Validation only. The test split is reserved for the final locked evaluation.",

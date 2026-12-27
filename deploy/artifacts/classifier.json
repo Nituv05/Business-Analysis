@@ -20,7 +20,7 @@
   "sha256": "31260ff7c80c6d14ce070bacd2360f596fd3ba56c537a6815b9d793d7b63d1dd",
   "sklearn_version": "1.10.0",
   "data_version": "v1-90f6625c31bd-c12d118a",
-  "trained_at": "2026-12-22T08:48:48+00:00",
+  "trained_at": "2026-12-27T18:03:45+00:00",
   "threshold": 0.29,
   "segment_map": null,
   "metrics": {

@@ -70,6 +70,9 @@ with st.sidebar:
         st.write("Decision threshold:", health.get("threshold"))
     st.caption(f"API URL: {base_url}")
 
+ROUTES = {"retention_queue": "Retention queue", "manual_review": "Manual review",
+          "no_action": "No action"}
+
 lookup_tab, portfolio_tab, model_tab, monitor_tab = st.tabs(
     ["Customer lookup", "Segments & portfolio", "Model", "Monitoring"])
 
@@ -87,9 +90,24 @@ with lookup_tab:
                             "app_active_days_6m", "inflow_months", "failed_payments_6m",
                             "service_cases_6m", "unresolved_cases_6m"]].astype(str),
                     width="stretch")
-    if st.button("Score customer", type="primary"):
+    with st.expander("What-if: edit the profile (try values outside the training data)"):
+        e1, e2, e3, e4 = st.columns(4)
+        edited = {
+            "balance": e1.number_input("Balance", 0.0, 1e9, float(record.balance), step=10000.0),
+            "age": e2.number_input("Age", 18, 100, int(record.age)),
+            "credit_score": e3.number_input("Credit score", 300, 850, int(record.credit_score)),
+            "estimated_salary": e4.number_input("Estimated salary", 0.0, 1e9,
+                                                float(record.estimated_salary), step=1000.0),
+        }
+        score_edited = st.button("Score edited customer")
+    score_original = st.button("Score customer", type="primary")
+    if score_original or score_edited:
+        row = selected.copy()
+        if score_edited:
+            for column, value in edited.items():
+                row[column] = value
         try:
-            payload = selected.astype(object).to_dict("records")
+            payload = row.astype(object).to_dict("records")
             response = httpx.post(f"{base_url}/predict", timeout=60, json={
                 "contract_version": CONTRACT_VERSION, "customers": payload})
             response.raise_for_status()
@@ -99,11 +117,16 @@ with lookup_tab:
         else:
             a, b, c = st.columns(3)
             a.metric("Churn risk score", f"{prediction['risk_score']:.3f}")
-            b.metric("Review queue", "At risk" if prediction["at_risk"] else "Not flagged")
+            b.metric("Route", ROUTES.get(prediction.get("route"), "At risk" if prediction["at_risk"]
+                                         else "Not flagged"))
             c.metric("Segment", prediction["segment_name"])
             profile = profiles.set_index("segment_id").loc[prediction["segment_id"]]
             st.info(profile.description)
-            if record.unresolved_cases_6m > 0:
+            if prediction.get("ood"):
+                st.error("Outside the training data: the score is not reliable, so this customer "
+                         "goes to manual review, not the automatic queue.\n\n- "
+                         + "\n- ".join(prediction["ood_reasons"]))
+            elif record.unresolved_cases_6m > 0:
                 st.warning("Open service issue: resolve it before any retention offer.")
             elif prediction["at_risk"]:
                 st.success("Eligible for the segment's retention experiment "
@@ -153,6 +176,7 @@ with monitor_tab:
             rows.append({
                 "batch": batch["batch_id"], "status": batch["status"], "rows": batch.get("rows"),
                 "drifted features": len(batch.get("drift", {}).get("drifted_features", [])),
+                "OOD share": batch.get("ood_share"), "flagged share": batch.get("flagged_share"),
                 "ROC-AUC": perf.get("roc_auc"), "recall": perf.get("recall"),
                 "alerts": ", ".join(batch.get("alerts", [])), "action": batch.get("action"),
             })

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .bundles import load_bundle
 from .classification import SklearnClassifier
+from .ood import check_ood, load_ood_profile, route
 from .contracts import FeatureRow, RiskRow, SegmentProfile, SegmentRow, read_table, same_customers, validate_table
 from .segmentation import SklearnSegmenter
 
@@ -52,4 +53,15 @@ def load_runtime(directory):
         "versions": {"classifier": classifier_manifest["model_version"],
                      "segmenter": segmenter_manifest["model_version"]},
         "manifests": {"classifier": classifier_manifest, "segmenter": segmenter_manifest},
+        "ood_profile": load_ood_profile(directory, classifier_manifest["model_version"]),
     }
+
+
+def score_with_policy(features, runtime):
+    """Score, segment, check OOD and route each customer (API, dashboard and monitoring)."""
+    output = predict(features, runtime["classifier"], runtime["segmenter"], runtime["profiles"])
+    checks = check_ood(features, runtime["ood_profile"])
+    output = output.merge(checks, on="customer_id", validate="one_to_one")
+    output["at_risk"] = output.risk_score >= runtime["threshold"]
+    output["route"] = [route(r, o) for r, o in zip(output.at_risk, output.ood)]
+    return output

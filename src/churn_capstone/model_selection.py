@@ -3,8 +3,9 @@
 Protocol, in this order:
 
 1. Candidates (dummy prior, Logistic Regression, Random Forest, histogram
-   gradient boosting and XGBoost when installed) are trained on the training split only, for two feature
-   sets: the 10 Kaggle profile columns and profile + 14 synthetic behaviour
+   gradient boosting and XGBoost when installed) are trained on the training split only, for three feature
+   sets: the 10 Kaggle profile columns, the same columns plus 7 derived
+   features (``feature_engineering``), and profile + 14 synthetic behaviour
    columns. Each kind has a small parameter grid.
 2. Every candidate is scored on the validation split. The selected model is
    the one with the highest validation PR-AUC (ranking quality on the minority
@@ -58,6 +59,8 @@ CONTACT_SHARES = (0.05, 0.10, 0.20, 0.30)
 LABELS = {"dummy": "Dummy (prior)", "logistic_regression": "Logistic Regression",
           "random_forest": "Random Forest", "hist_gradient_boosting": "Gradient boosting",
           "xgboost": "XGBoost"}
+SET_LABELS = {"profile": "profile", "profile_derived": "profile + derived",
+              "profile_behaviour": "profile + behaviour"}
 MIN_SUBGROUP_ROWS = 100
 
 
@@ -127,7 +130,8 @@ def compare(train, valid, labels, seed):
     for set_name, columns in FEATURE_SETS.items():
         for kind, grid in GRID.items():
             for params in grid:
-                model = classification.train_model(train, labels, kind, params, columns, seed)
+                model = classification.train_model(train, labels, kind, params, columns, seed,
+                                                   set_name in classification.DERIVED_FEATURE_SETS)
                 scores = model.predict_proba(feature_frame(valid, columns))[:, 1]
                 row = {"kind": kind, "feature_set": set_name, "params": json.dumps(params, sort_keys=True),
                        "val_roc_auc": float(roc_auc_score(y_valid, scores)),
@@ -202,7 +206,7 @@ def _latex(out, best_rows, test):
         "Model & Features & ROC-AUC & PR-AUC & Brier & Lift@10\\% \\\\", "\\midrule",
     ]
     for row in best_rows.itertuples():
-        features = "profile" if row.feature_set == "profile" else "profile + behaviour"
+        features = SET_LABELS[row.feature_set]
         lines.append(f"{LABELS[row.kind]} & {features} & {row.val_roc_auc:.3f} & {row.val_pr_auc:.3f} & "
                      f"{row.val_brier:.3f} & {row.val_lift_at_10:.2f} \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
@@ -245,7 +249,8 @@ def run(artifacts, out, seed=42):
     table, fitted = compare(train, valid, labels, seed)
     table.sort_values(["val_pr_auc", "val_roc_auc"], ascending=False).to_csv(out / "model_comparison.csv", index=False)
     best_rows = pd.DataFrame([row for (_, _), (_, row, _, _) in fitted.items()])
-    best_rows = best_rows.sort_values(["feature_set", "val_pr_auc"], ascending=[True, False])
+    best_rows = best_rows.assign(_order=best_rows.feature_set.map(list(SET_LABELS).index)).sort_values(
+        ["_order", "val_pr_auc"], ascending=[True, False]).drop(columns="_order")
     candidates = best_rows[best_rows.kind.ne("dummy")]
     chosen = candidates.sort_values("val_pr_auc", ascending=False).iloc[0]
     sel_model, _, sel_params, sel_columns = fitted[(chosen.kind, chosen.feature_set)]
@@ -288,6 +293,14 @@ def run(artifacts, out, seed=42):
 
     profile_best = best_rows[(best_rows.feature_set == "profile") & best_rows.kind.eq(chosen.kind)].iloc[0]
     both_best = best_rows[(best_rows.feature_set == "profile_behaviour") & best_rows.kind.eq(chosen.kind)].iloc[0]
+    derived_ablation = {}
+    for kind in best_rows.kind.unique():
+        if kind == "dummy":
+            continue
+        pick = {name: best_rows[(best_rows.feature_set == name) & best_rows.kind.eq(kind)].iloc[0]
+                for name in FEATURE_SETS}
+        derived_ablation[kind] = {name: {"pr_auc": float(r.val_pr_auc), "roc_auc": float(r.val_roc_auc)}
+                                  for name, r in pick.items()}
     summary = {
         "protocol": "Train on the training split; choose kind, parameters, feature set and F1 threshold on "
                     "validation by PR-AUC; score the selected model and the Logistic Regression baseline once "
@@ -300,6 +313,7 @@ def run(artifacts, out, seed=42):
             "profile_behaviour_pr_auc": float(both_best.val_pr_auc),
             "profile_behaviour_roc_auc": float(both_best.val_roc_auc),
         },
+        "feature_set_ablation_validation": derived_ablation,
         "test": test_result,
         "limitations": [
             "The Kaggle label is static with no time window: scores rank customers by risk; they are not "
