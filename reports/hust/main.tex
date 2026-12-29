@@ -187,7 +187,7 @@ Nguyen Duc Dung & Student ID: 202416681 \\
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-\noindent Retention teams can contact only a fraction of their customers, so a bank must decide whom to review first and what to offer them. We study this problem on the public Kaggle \emph{Bank Customer Churn} dataset (10,000 customers in France, Germany and Spain; 20.4\% churn), extended with six months of simulated transaction, app and service activity. Following CRISP-DM, we audit and clean the data, explore churn drivers, engineer behavioural features, segment customers and rank churn risk. Churn concentrates in Germany (32.4\%), among single-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means yields two stable behavioural segments (adjusted Rand index $\geq 0.92$ across seeds) with churn rates of 14.4\% and 27.0\%. Among 75 candidate models (Logistic Regression, Random Forest, gradient boosting and XGBoost on three feature sets, one with seven derived features), XGBoost performs best on validation PR-AUC and reaches a test ROC-AUC of 0.865 and PR-AUC of 0.696; contacting the top-scored 10\% of customers captures 40\% of churners, a fourfold lift over random contact. The model is served through a FastAPI service and a Streamlit staff tool on Render. Customers unlike the training data are detected and sent to manual review instead of the automatic queue, monitoring separates five kinds of data shift, and a model registry with a champion/challenger gate governs every retraining and rollback. Because the label is undated and the behaviour simulated, the scores identify customers who resemble past churners rather than forecast when churn will occur; we therefore recommend dated data collection and a randomised pilot before any large-scale retention campaign.
+\noindent Retention teams can contact only a fraction of their customers, so a bank must decide whom to review first and what to offer them. We study this problem on the public Kaggle \emph{Bank Customer Churn} dataset (10,000 customers in France, Germany and Spain; 20.4\% churn), extended with six months of simulated transaction, app and service activity. Following CRISP-DM, we audit and clean the data, explore churn drivers, engineer behavioural features, segment customers and rank churn risk. Churn concentrates in Germany (32.4\%), among single-product customers (27.7\%), inactive members (26.9\%) and customers aged 51--55 (58\%). K-Means yields two stable behavioural segments (adjusted Rand index $\geq 0.92$ across seeds) with churn rates of 14.4\% and 27.0\%. Among 75 candidate models (Logistic Regression, Random Forest, gradient boosting and XGBoost on three feature sets, one with seven derived features), XGBoost performs best on validation PR-AUC and reaches a test ROC-AUC of 0.865 and PR-AUC of 0.696; contacting the top-scored 10\% of customers captures 40\% of churners, a fourfold lift over random contact. The model is served through a FastAPI service and a Streamlit Retention Console on Render, with a work queue for retention staff and a lifecycle control room for model operations. Customers unlike the training data are detected and sent to manual review instead of the automatic queue, monitoring separates five kinds of data shift, and a model registry with a champion/challenger gate governs every retraining and rollback; after a simulated concept drift, a retrained challenger passes the gate only by a thin margin, so promotion is left to a human decision. Because the label is undated and the behaviour simulated, the scores identify customers who resemble past churners rather than forecast when churn will occur; we therefore recommend dated data collection and a randomised pilot before any large-scale retention campaign.
 
 \medskip
 \noindent\textbf{Keywords:} customer churn, customer segmentation, XGBoost, data shift, out-of-distribution detection, model lifecycle, digital banking.
@@ -246,7 +246,7 @@ Data understanding & Source audit; seven-step EDA with a finding log\\
 Data preparation & Synthetic behaviour layer, data-quality audit and cleaning rules, feature engineering (24-column table plus 7 derived features), frozen split\\
 Modelling & Behavioural segmentation (K-Means, $k=2$); 75 churn classifier candidates (Logistic Regression, Random Forest, gradient boosting, XGBoost; three feature sets)\\
 Evaluation & Locked test, contact-capacity lift, calibration, subgroups; segment stability\\
-Deployment & Versioned model bundles and registry, FastAPI service with an out-of-distribution check, Streamlit staff tool on Render, shift and performance monitoring, champion/challenger gate, rollback\\
+Deployment & Versioned model bundles and registry, FastAPI service with an out-of-distribution check, Streamlit Retention Console on Render, shift and performance monitoring, champion/challenger gate, rollback\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -557,12 +557,35 @@ The mean test score is 0.205 against a churn rate of 0.203, and the Brier score 
 \section{Decision Product}
 One pipeline (\texttt{churn run}) cleans the extract, generates the behaviour layer, builds the feature table, freezes the split and trains the segmenter and the classifier on the training split only. Each model is saved as a versioned bundle (classifier \texttt{xgb-profile-v1}, segmenter \texttt{kmeans-k2-v3}) with a manifest of its contract version, feature columns, checksum, library version, data version, threshold and validation metrics; the loader refuses any bundle that does not verify, so an unverified model is never served.
 
-A FastAPI service exposes \texttt{/health} and \texttt{/predict}: a request carries 1--1,000 customers and returns for each a risk score, an at-risk flag, a segment, an out-of-distribution flag with its reasons, and a route (retention queue, manual review or no action); impossible input is rejected with HTTP 422. A Streamlit dashboard simulates the bank-staff lookup tool in four tabs: customer lookup scored through the API (with a what-if editor to try unusual values), segments and portfolio, model performance, and monitoring. Both run from one Docker image on the free tier of Render and redeploy automatically when the main branch changes. They serve only the 2,000 held-out test customers:
+A FastAPI service exposes \texttt{/health} and \texttt{/predict}: a request carries 1--1,000 customers and returns for each a risk score, an at-risk flag, a segment, an out-of-distribution flag with its reasons, and a route (retention queue, manual review or no action); impossible input is rejected with HTTP 422. On top of the API, a Streamlit application, the \emph{Retention Console}, is built for the two groups who use the model (\cref{fig:console}):
+\begin{itemize}
+  \item \textbf{Retention team.} The \emph{work queue} lists this week's cases: the highest-scored customers up to a call capacity set by the user (150 by default), plus a separate manual-review lane for out-of-distribution customers. Opening a case scores the customer live through the API and shows the score against the threshold, the route, the profile and a suggested play. The play is rule-based, not a measured uplift. Staff log the call outcome (accepted, declined, no answer, not suitable), and the log can be exported; in a real deployment these outcomes are the delayed labels that monitoring needs. A \emph{scoring} page scores a new customer or an uploaded batch file through the API, and a \emph{portfolio} page sizes the call list against the expected churners reached.
+  \item \textbf{Model operations.} The \emph{lifecycle control room} replays production one weekly batch at a time and lets the user act on it (\cref{sec:lifecycle}). A model card and registry page and a monitoring page with the Evidently reports complete the console.
+\end{itemize}
+Both services run from one Docker image on the free tier of Render and redeploy automatically when the main branch changes. They serve only the 2,000 held-out test customers:
 \begin{itemize}
   \item Dashboard: \url{https://bank-churn-dashboard-uswx.onrender.com}
   \item API: \url{https://bank-churn-api-6hi8.onrender.com} (interactive documentation at \texttt{/docs})
 \end{itemize}
 The free tier sleeps after 15 idle minutes, so the first request can take about a minute.
+
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}{\textwidth}
+\centering
+\includegraphics[width=0.92\textwidth]{figures/console_work_queue.png}
+\caption{Work queue: 158 cases this week (150 calls and 8 manual reviews); the open case is scored live through the API, with a suggested play and outcome buttons.}
+\end{subfigure}
+
+\vspace{0.6em}
+\begin{subfigure}{\textwidth}
+\centering
+\includegraphics[width=0.92\textwidth]{figures/console_lifecycle.png}
+\caption{Lifecycle control room after five weekly batches: lifecycle stepper, served model and the health charts against the alert guardrails (dashed).}
+\end{subfigure}
+\caption{The deployed Retention Console, one view for each user group.}
+\label{fig:console}
+\end{figure}
 
 \section{Out-of-Distribution Inputs}
 \label{sec:ood}
@@ -698,6 +721,34 @@ Rollback, retire & A production incident or failed guardrail & Registry status, 
 
 The registry records three production versions so far: a Logistic Regression baseline (18 December 2026), gradient boosting (20 December) and XGBoost (22 December), the last chosen by the validation rule when XGBoost joined the comparison. The challenger gate was then run on the two latest versions using the 1,000 labelled customers of the stable batch. Gradient boosting scores 0.012 PR-AUC above XGBoost, with a paired-bootstrap interval of $[0.0005, 0.025]$ that only just excludes zero (four of five bootstrap seeds). On all 2,000 held-out customers the difference is 0.002, with an interval of $[-0.005, 0.011]$. The two models are therefore equivalent; a fixed margin alone would switch the served model on noise, which is why the gate also requires a significant gain. The gate's output is a recommendation for the approval step, which keeps XGBoost in production and requires the gate to pass again on the next labelled batch before any switch.
 
+\subsection*{Lifecycle replay: responding to concept drift}
+The lifecycle control room runs this process on the five monitoring batches of \cref{tab:monitoring}. Each click delivers one week; the batch is validated, checked for out-of-distribution customers, scored and compared with the reference, and every alert opens an incident with a response matching \cref{tab:shift-types}: notify the data owner for the rejected batch, investigate the covariate shift, send the out-of-distribution batch to manual review. The concept-drift incident of week 4 opens a retraining review. Its diagnosis is the one the table predicts: no feature drifts, but churn rises from 20.4\% to 27.9\% and ROC-AUC (0.71) and recall (0.46) fall below their guardrails (0.80 and 0.54).
+
+The retraining was fixed before its result was seen, and all of it is precomputed by a script that stores aggregates only. The challenger keeps the champion's XGBoost settings without a new search and is refitted on the 6,000 training customers plus the 1,000 labelled week-4 customers, with the recent rows weighted three times. Both models are then compared on 1,000 follow-up customers that neither has seen, labelled with the same simulated drift. \Cref{tab:replay} shows the result.
+
+\begin{table}[!htbp]
+\centering
+\caption{Champion/challenger gate in the lifecycle replay; challenger refitted after the week-4 concept drift [\synthetic{} drift labels].}
+\label{tab:replay}
+\small
+\begin{tabularx}{\textwidth}{YP{0.10\textwidth}P{0.10\textwidth}P{0.27\textwidth}}
+\toprule
+\textbf{Measure} & \textbf{Champion} & \textbf{Challenger} & \textbf{Gate rule / result}\\
+\midrule
+PR-AUC on 1{,}000 follow-up customers (286 churned) & 0.608 & 0.623 & gain $\geq 0.005$: +0.015, passed\\
+95\% bootstrap interval of the gain & \multicolumn{2}{c}{$[+0.0015, +0.028]$} & lower bound $> 0$: passed\\
+ROC-AUC & 0.691 & 0.728 & loss $\leq 0.01$: passed\\
+Brier score & 0.171 & 0.164 & increase $\leq 0.01$: passed\\
+Worst country or gender ROC-AUC loss & -- & 0.000 & $\leq 0.03$: passed\\
+\midrule
+PR-AUC on the pre-drift labels of the same customers & 0.713 & 0.698 & not a gate; trade-off\\
+Active, two products (225): flagged & 2\% & 12\% & churn 6\% $\to$ 41\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All five gates pass, so the gate recommends promotion, but the margin is thin: the lower bound of the gain is only 0.0015. The challenger has also paid for its adaptation. On the pre-drift labels it is slightly worse than the champion, and in the group whose behaviour changed it flags 12\% of customers while 41\% now leave, so 1,000 recent labels teach it the new pattern only in part. The console therefore shows these trade-offs next to the gate and enables \emph{Approve \& promote} only after the reviewer confirms having read them; rejecting keeps the champion, and after a promotion the previous version can be rolled back in one step. Every action is written to an audit trail. Promotion in the console changes only the user's session. A real promotion is a pull request that rebuilds the served bundle and passes CI, as in \cref{tab:lifecycle}.
+
 % ===================================================================== 7
 \chapter{Recommendations and Conclusion}
 \label{ch:recommendations}
@@ -745,7 +796,7 @@ The campaign breaks even at an uplift of 3.1\%, when 31 customers are kept and t
 \end{itemize}
 
 \section{Conclusion}
-This report asked which customers of a digital bank are most likely to leave and how a retention team should respond, and each of the five objectives was met. First, churn is concentrated rather than spread evenly: customers in Germany, customers with a single product, inactive members and customers aged 50 to 60 leave far more often than the rest, and single-product inactive customers alone account for 45\% of exits while making up 25\% of the portfolio. Second, behaviour separates two stable groups, regular digital users and customers with little digital activity, whose churn rates differ by a factor of almost two; because the split largely mirrors the recorded activity flag, its value lies in showing how to approach each group rather than in predicting who will leave. Third, an XGBoost model ranks churners well: contacting the 10\% of customers with the highest scores reaches 40\% of all churners, four times as many as random contact. Fourth, the model runs as a live API and staff dashboard that sends customers unlike the training data to manual review instead of trusting a frozen score; monitoring separates covariate shift, out-of-distribution inputs, prediction shift, label shift and concept drift, and a registry with a champion/challenger gate decides every retraining, promotion and rollback. Fifth, these results lead to segment-specific retention actions and a staged plan of auditing the data, investigating service problems and testing the actions in a pilot, since a campaign only pays off above an uplift of about 3\%.
+This report asked which customers of a digital bank are most likely to leave and how a retention team should respond, and each of the five objectives was met. First, churn is concentrated rather than spread evenly: customers in Germany, customers with a single product, inactive members and customers aged 50 to 60 leave far more often than the rest, and single-product inactive customers alone account for 45\% of exits while making up 25\% of the portfolio. Second, behaviour separates two stable groups, regular digital users and customers with little digital activity, whose churn rates differ by a factor of almost two; because the split largely mirrors the recorded activity flag, its value lies in showing how to approach each group rather than in predicting who will leave. Third, an XGBoost model ranks churners well: contacting the 10\% of customers with the highest scores reaches 40\% of all churners, four times as many as random contact. Fourth, the model runs as a live API and a Retention Console in which staff work a weekly call queue and log outcomes, and customers unlike the training data go to manual review instead of receiving a frozen score; monitoring separates covariate shift, out-of-distribution inputs, prediction shift, label shift and concept drift, and a registry with a champion/challenger gate decides every retraining, promotion and rollback. Replaying a concept drift showed why the final step stays with a person: the retrained challenger passed every gate, but only narrowly and at a small cost on the old labels. Fifth, these results lead to segment-specific retention actions and a staged plan of auditing the data, investigating service problems and testing the actions in a pilot, since a campaign only pays off above an uplift of about 3\%.
 
 The main limitation is the data. The churn label has no date and the behaviour is simulated, so the model identifies customers who resemble past churners but cannot tell when they will leave or why. Future work should use dated customer and service records, review whether gender and country should remain model inputs, and measure the effect of retention actions in a randomised pilot before any large-scale campaign.
 
