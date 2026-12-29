@@ -7,6 +7,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY deploy/constraints.txt ./deploy/constraints.txt
 RUN pip install -c deploy/constraints.txt . xgboost-cpu
+COPY .streamlit ./.streamlit
 COPY app ./app
 COPY deploy ./deploy
 RUN useradd --create-home appuser

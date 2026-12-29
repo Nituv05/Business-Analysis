@@ -44,6 +44,22 @@ python scripts/challenger_check.py --champion deploy/artifacts \
     --challenger artifacts/project --batch artifacts/project/batches/batch_01_stable
 ```
 
+### Lifecycle replay in the dashboard
+
+The console's *Lifecycle control room* replays the committed monitoring run one
+weekly batch at a time and lets a reviewer act on it: incidents per batch, a
+retraining review for the concept-drift week, a challenger, the gate above and
+a human approval before promotion, then rollback. The retraining episode is
+precomputed by `scripts/build_lifecycle_demo.py` (aggregates only, in
+`deploy/artifacts/lifecycle_demo.json`) with a protocol fixed before the result
+was seen: same XGBoost settings refit on the training split plus the 1,000
+labelled week-4 customers (recent rows weighted 3x), gated on 1,000 follow-up
+customers relabelled with the same simulated drift rule. Result: all gates pass
+with a thin margin (PR-AUC +0.015, bootstrap lower bound +0.0015), while on the
+pre-drift labels the challenger is slightly worse (PR-AUC 0.713 -> 0.698).
+Promotion in the console is a session sandbox; a real promotion is a pull
+request that rebuilds `deploy/artifacts`.
+
 ### Registry and rollback
 
 `deploy/model_registry.json` lists every production version with its data
