@@ -5,3 +5,6 @@ backgroundColor = "#F7F9FC"
 secondaryBackgroundColor = "#EAF0F6"
 textColor = "#0F2537"
 font = "sans serif"
+
+[client]
+toolbarMode = "viewer"

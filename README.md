@@ -6,7 +6,7 @@ The project combines the Kaggle **Bank Customer Churn** dataset (10,000 customer
 
 - transactions, app activity, inflows, failed payments and service cases (`src/churn_capstone/synthetic_v3.py`);
 - a churn classifier and a behavioural K-Means segmentation;
-- both models served by a FastAPI service and a Streamlit bank-staff workbench;
+- both models served by a FastAPI service and a Streamlit **Retention Console** with two roles: the retention team works a call list case by case (live scoring, suggested play, outcome logging) and scores new customers or CSV files through the API; model operations replays the lifecycle week by week (monitoring, incidents, retraining review, challenger gate, approval, promotion, rollback);
 - an out-of-distribution check on every request (out-of-range or unusual customers are scored but routed to manual review);
 - monitoring with a frozen reference that separates covariate shift, OOD inputs, prediction shift, label shift and concept drift, with retraining triggers;
 - a model registry (`deploy/model_registry.json`) and a champion/challenger gate (`scripts/challenger_check.py`); see `docs/model_lifecycle.md`.
@@ -36,6 +36,7 @@ Then run:
 ```bash
 churn run --config configs/project.json     # writes artifacts/project/
 python scripts/build_deploy_bundle.py       # refreshes deploy/artifacts/ for the hosted app
+python scripts/build_lifecycle_demo.py      # precomputes the retraining episode the console replays
 ```
 
 Stages can run one at a time: `churn <stage> --config configs/project.json`, where stage is one of data, behavior, features, split, eda, classifier, segmentation, predict, monitor.
@@ -71,7 +72,7 @@ Model comparison and locked test evaluation: `python -m churn_capstone.model_sel
 ## Structure
 
 - `src/churn_capstone/`: contracts (v2), preprocessing, synthetic behaviour, features/split, classification, segmentation, bundles, integration, monitoring, CLI, API.
-- `app/`: Streamlit workbench (lookup, segments, model, monitoring).
+- `app/`: Streamlit Retention Console: `streamlit_app.py` (navigation), `common.py` (theme, data, API client), `views/` (work queue, score customers, portfolio insights, lifecycle control room, model card & registry, monitoring reports).
 - `deploy/`: committed serving artifacts, pinned constraints, start script. Also `Dockerfile` and `render.yaml`.
 - `notebooks/monitoring_report.ipynb`: monitoring deliverable.
 - `reports/`: segmentation outputs and the LaTeX report.

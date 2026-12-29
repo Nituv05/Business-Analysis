@@ -1,0 +1,112 @@
+{
+  "note": "Replayed retraining episode. Labels are simulated outcomes; see the script docstring.",
+  "trigger_batch": "batch_04_concept_drift",
+  "champion": {
+    "model_version": "classifier-real-90f6625c31bd-xgb-profile-v1",
+    "estimator": "XGBClassifier",
+    "params": {
+      "learning_rate": 0.03,
+      "max_depth": 3,
+      "scale_pos_weight": 1.0
+    },
+    "threshold": 0.29,
+    "train_rows": 6000
+  },
+  "challenger": {
+    "model_version": "xgb-profile-v2-recent",
+    "estimator": "XGBClassifier",
+    "params": {
+      "learning_rate": 0.03,
+      "max_depth": 3,
+      "scale_pos_weight": 1.0
+    },
+    "threshold": 0.29,
+    "train_rows": 6000,
+    "recent_rows": 1000,
+    "recent_weight": 3.0,
+    "recent_churn_rate": 0.279
+  },
+  "gate_data": {
+    "rows": 1000,
+    "positives": 286,
+    "description": "Follow-up labelled sample: 1,000 held-out customers relabelled with the week-4 drift rule; neither model trained on them."
+  },
+  "gate": {
+    "decision": "promote_challenger",
+    "champion_metrics": {
+      "pr_auc": 0.6082,
+      "roc_auc": 0.6907,
+      "brier": 0.1709
+    },
+    "challenger_metrics": {
+      "pr_auc": 0.623,
+      "roc_auc": 0.7279,
+      "brier": 0.1636
+    },
+    "gates": {
+      "pr_auc_gain": {
+        "value": 0.0148,
+        "passed": true
+      },
+      "pr_auc_gain_significant": {
+        "value": 0.0015,
+        "interval_95": [
+          0.0015,
+          0.0282
+        ],
+        "passed": true
+      },
+      "roc_auc_loss": {
+        "value": -0.0372,
+        "passed": true
+      },
+      "brier_increase": {
+        "value": -0.0073,
+        "passed": true
+      },
+      "subgroup_auc_loss": {
+        "value": 0.0,
+        "passed": true,
+        "groups": {
+          "country=France": -0.0517,
+          "country=Germany": -0.026,
+          "country=Spain": -0.0445,
+          "gender=Female": -0.0264,
+          "gender=Male": -0.0501
+        }
+      }
+    },
+    "policy": {
+      "min_pr_auc_gain": 0.005,
+      "bootstrap_resamples": 1000,
+      "bootstrap_seed": 2026,
+      "max_roc_auc_loss": 0.01,
+      "max_brier_increase": 0.01,
+      "max_subgroup_auc_loss": 0.03,
+      "min_subgroup_rows": 100
+    }
+  },
+  "old_concept": {
+    "decision": "keep_champion",
+    "champion_metrics": {
+      "pr_auc": 0.7131,
+      "roc_auc": 0.8742,
+      "brier": 0.1008
+    },
+    "challenger_metrics": {
+      "pr_auc": 0.6977,
+      "roc_auc": 0.8608,
+      "brier": 0.1054
+    }
+  },
+  "changed_group": {
+    "name": "Active members with two products",
+    "rows": 225,
+    "churn_rate_before": 0.0622,
+    "churn_rate_after": 0.4089,
+    "champion_mean_score": 0.0664,
+    "challenger_mean_score": 0.1437,
+    "champion_flagged": 0.0222,
+    "challenger_flagged": 0.1244
+  }
+}
