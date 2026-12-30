@@ -7,6 +7,7 @@ browser session; the served model changes only through a pull request.
 """
 import copy
 import os
+import re
 import time
 from datetime import datetime
 
@@ -17,7 +18,6 @@ import streamlit as st
 from churn_capstone.lifecycle import GATES
 from common import (ACCENT, BRAND, CRITICAL, INK, MUTED, NEUTRAL, WARN, app_bar, chart, context,
                     esc, html_block, label_batch, pct, short_version)
-from views.model_card import registry_cards
 
 STAGES = ["Serve", "Monitor", "Alert", "Retraining review", "Train challenger", "Gate",
           "Approve", "Promote"]
@@ -109,60 +109,121 @@ def describe(code, batch, history):
     return table.get(code, ("warning", code.replace("_", " ").capitalize(), ""))
 
 
-def run_lines(batch, history, model):
-    """The pipeline steps of one weekly run, as (kind, text) lines."""
+NEXT_STEP = {
+    "Feed blocked": "Nothing was scored; notify the data owner in the incident below.",
+    "Inputs drifted": "The model keeps serving; investigate the drifted features below.",
+    "Model failing": "Customers look the same but the model misses churners: open the "
+                     "retraining review below.",
+    "Unusual customers": "Every customer goes to manual review; check the feed below.",
+}
+STATUS_ICON = {"ok": "✓", "warn": "!", "fail": "✕", "wait": "◷", "skip": "–", "pending": "…"}
+
+
+def week_verdict(batch):
+    """(status, short label) of one weekly batch, for the week strip."""
+    alerts = set(batch.get("alerts") or [])
+    if batch["status"] != "scored":
+        return "fail", "Feed blocked"
+    if "concept_drift_suspected" in alerts:
+        return "fail", "Model failing"
+    if "ood_share_high" in alerts:
+        return "warn", "Unusual customers"
+    if alerts:
+        return "warn", "Inputs drifted"
+    return "ok", "Healthy"
+
+
+def week_strip(state, history):
+    """Five weekly cards: what each received batch came to, and which week is open."""
+    cards = []
+    for week, batch in enumerate(history["batches"], start=1):
+        if week > state["week"]:
+            cards.append(f'<div class="wk future"><div class="t">Week {week}</div>'
+                         '<div class="s">Not received</div></div>')
+            continue
+        status, label = week_verdict(batch)
+        now = " now" if week == state["week"] else ""
+        cards.append(f'<div class="wk {status}{now}"><div class="t">Week {week} · '
+                     f'{batch.get("rows") or 0:,} rows</div><div class="s"><span class="wi">'
+                     f'{STATUS_ICON[status]}</span>{esc(label)}</div></div>')
+    html_block('<div class="weeks">' + "".join(cards) + "</div>")
+
+
+def pipeline_steps(batch, history):
+    """The five checks a weekly batch passes through, as (name, status, value, detail)."""
     policy, reference = history["policy"], history["reference"]
     if batch["status"] != "scored":
-        return [("fail", f"Contract check failed: {batch.get('error', 'invalid input')}"),
-                ("fail", "Batch quarantined: not scored, nobody added to the call list"),
-                ("warn", "Incident opened for the data owner")], "error"
+        error = str(batch.get("error", "invalid input"))
+        missing = re.search(r"missing columns \[([^\]]+)\]", error)
+        reason = ("missing column: " + missing.group(1).replace("'", "")) if missing \
+            else error.split(": ", 1)[-1]
+        blocked = "not run: the batch was blocked"
+        return [("Data check", "fail", "Rejected", reason),
+                ("Unusual customers", "skip", "Skipped", blocked),
+                ("Scoring", "skip", "Skipped", "nobody added to the call list"),
+                ("Input drift", "skip", "Skipped", blocked),
+                ("Model accuracy", "skip", "Skipped", blocked)]
     routes = batch.get("routes") or {}
-    lines = [("ok", f"Contract check passed: {batch['rows']:,} rows")]
     ood_alert = batch["ood_share"] >= policy["ood_share_alert"]
-    lines.append(("warn" if ood_alert else "ok",
-                  f"OOD check: {routes.get('manual_review', 0):,} customers outside the training "
-                  f"data → manual review"))
     shifted = abs(batch["flagged_share"] - reference["flagged_share"]) >= policy["flagged_share_tolerance"]
-    lines.append(("warn" if shifted else "ok",
-                  f"Scored with {short_version(model)}: {pct(batch['flagged_share'])} flagged "
-                  f"(reference {pct(reference['flagged_share'])}); "
-                  f"{routes.get('retention_queue', 0):,} added to the call list"))
     drifted = batch.get("drift", {}).get("drifted_features", [])
-    lines.append(("warn" if drifted else "ok",
-                  f"Drift check (PSI vs training reference): {len(drifted)} features drifted"
-                  + (f" ({', '.join(drifted[:4])}{'…' if len(drifted) > 4 else ''})" if drifted else "")))
+    steps = [
+        ("Data check", "ok", f"{batch['rows']:,} rows valid", "every column present, values in range"),
+        ("Unusual customers", "warn" if ood_alert else "ok",
+         f"{routes.get('manual_review', 0):,} to manual review",
+         f"{pct(batch['ood_share'], 1)} outside the training data (alert at "
+         f"{policy['ood_share_alert']:.0%})"),
+        ("Scoring", "warn" if shifted else "ok", f"{pct(batch['flagged_share'], 0)} flagged",
+         f"normal {pct(reference['flagged_share'], 0)} · {routes.get('retention_queue', 0):,} "
+         "added to the call list"),
+        ("Input drift", "warn" if drifted else "ok", f"{len(drifted)} features drifted",
+         (", ".join(drifted[:3]) + ("…" if len(drifted) > 3 else "")) if drifted
+         else "customers look like the training data"),
+    ]
     perf = (batch.get("performance") or {}).get("metrics")
     if perf:
         roc_guard, recall_guard = guardrails(history)
         low = perf["roc_auc"] < roc_guard or perf["recall"] < recall_guard
-        lines.append(("warn" if low else "ok",
-                      f"Delayed labels arrived ({perf['positives']} churners): ROC-AUC "
-                      f"{perf['roc_auc']:.2f} (guardrail {roc_guard:.2f}), recall {perf['recall']:.2f} "
-                      f"(guardrail {recall_guard:.2f})"))
+        steps.append(("Model accuracy", "fail" if low else "ok", f"ROC-AUC {perf['roc_auc']:.2f}",
+                      f"recall {perf['recall']:.2f} · minimum {roc_guard:.2f} / {recall_guard:.2f}"))
     else:
-        lines.append(("info", "Labels not yet available: performance is checked when they arrive"))
-    alerts = batch.get("alerts", [])
-    lines.append(("warn", f"{len(alerts)} alerts raised → incident opened") if alerts
-                 else ("ok", "No alerts: nothing to do"))
-    return lines, "complete"
+        steps.append(("Model accuracy", "wait", "Labels pending",
+                      "churn outcomes arrive 60–90 days later"))
+    return steps
+
+
+def pipeline_html(steps, shown):
+    """The checks as connected cards; checks beyond `shown` are still pending."""
+    cards = []
+    for i, (name, status, value, detail) in enumerate(steps):
+        if i >= shown:
+            status, value, detail = "pending", "Waiting", ""
+        cards.append(f'<div class="pstep {status}"><div class="ph"><span class="pi">'
+                     f'{STATUS_ICON[status]}</span>{i + 1} · {esc(name)}</div>'
+                     f'<div class="pv">{esc(value)}</div><div class="pd">{esc(detail)}</div></div>')
+    return '<div class="pipe">' + '<div class="parrow">→</div>'.join(cards) + "</div>"
 
 
 def show_run(state, history):
+    """This week's batch: the five checks, revealed one by one when it arrives, then the verdict."""
     week = state["week"]
     batch = history["batches"][week - 1]
-    lines, final = run_lines(batch, history, state["served"])
-    animate = state["animate"] == ("week", week)
-    title = f"Week {week} batch · {label_batch(batch['batch_id']).lower()} · {batch.get('rows') or 0:,} rows"
-    with st.status(f"Processing {title}…" if animate else title,
-                   expanded=animate or final == "error", state="running" if animate else final) as box:
-        for kind, text in lines:
-            if animate:
-                time.sleep(delay())
-            st.markdown(f"{ICONS[kind]} {text}")
-        if animate:
-            box.update(label=title, state=final, expanded=True)
-    if animate:
+    steps = pipeline_steps(batch, history)
+    status, label = week_verdict(batch)
+    st.markdown(f"#### Week {week} batch · {batch.get('rows') or 0:,} customers")
+    box = st.empty()
+    if state["animate"] == ("week", week):
+        for shown in range(len(steps) + 1):
+            box.markdown(pipeline_html(steps, shown), unsafe_allow_html=True)
+            time.sleep(delay())
         state["animate"] = None
+    box.markdown(pipeline_html(steps, len(steps)), unsafe_allow_html=True)
+    if status == "ok":
+        st.success("**All five checks passed.** The model keeps serving; nobody needs to act.",
+                   icon=":material/check_circle:")
+    else:
+        (st.error if status == "fail" else st.warning)(
+            f"**{label}: incident opened.** {NEXT_STEP[label]}", icon=":material/warning:")
 
 
 # ---------------------------------------------------------------- actions (callbacks)
@@ -491,7 +552,8 @@ to last.</div></div>""", unsafe_allow_html=True)
 def render():
     ctx = context()
     app_bar("Lifecycle control room",
-            "Replay five weeks of production: monitor, get alerted, retrain, gate, approve, promote.",
+            "Each week a new batch of customers passes five checks; a failing model is retrained "
+            "and a person approves the switch.",
             ctx)
     history = ctx.history
     if not history:
@@ -518,31 +580,22 @@ def render():
                  width="stretch")
         st.caption(f"Week {state['week']} of {weeks} · replay of the committed monitoring run. "
                    "Actions change this session only.")
-    if state["week"] == 0:
-        html_block(f"""<div class="card tint"><h4>How this works</h4><div style="color:{INK};
-font-size:.9rem">Each click delivers one weekly batch of customers. The pipeline validates it against
-the data contract, routes customers outside the training data to manual review, scores the rest,
-checks drift against the training reference and, when delayed churn labels arrive, checks
-performance against guardrails. When a policy fires you get an incident; a concept-drift incident
-opens a retraining review where you train a challenger, run the promotion gate and decide.
-</div></div>""")
-    else:
+    week_strip(state, history)
+    if state["week"]:
         show_run(state, history)
-        health_charts(state, history)
+    if state["incidents"]:
+        open_count = sum(i["status"] == "open" for i in state["incidents"].values())
+        st.markdown(f"#### Incidents {'· ' + str(open_count) + ' open' if open_count else ''}")
+        with st.container(height=520 if len(state["incidents"]) > 2 else "content", border=False):
+            incident_inbox(state, history)
     if state["review"] or state["challenger"] in ("promoted", "rolled_back"):
         if ctx.lifecycle:
             retraining_review(ctx, state)
         else:
             st.info("Retraining episode not built: run `scripts/build_lifecycle_demo.py`.")
-    inbox_col, registry_col = st.columns([1.4, 1], gap="large")
-    with inbox_col:
-        open_count = sum(i["status"] == "open" for i in state["incidents"].values())
-        st.markdown(f"#### Incidents {'· ' + str(open_count) + ' open' if open_count else ''}")
-        with st.container(height=560 if len(state["incidents"]) > 2 else "content", border=False):
-            incident_inbox(state, history)
-    with registry_col:
-        st.markdown("#### Model registry")
-        registry_cards(state["registry"])
+    if state["week"]:
+        st.markdown("#### Model health, week by week")
+        health_charts(state, history)
     if state["events"]:
         with st.expander(f"Audit trail ({len(state['events'])} events)", icon=":material/history:"):
             st.dataframe(pd.DataFrame(state["events"][::-1]), hide_index=True, width="stretch")

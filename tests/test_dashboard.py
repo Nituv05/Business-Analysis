@@ -66,3 +66,22 @@ def test_lifecycle_replay_on_committed_bundle(offline, monkeypatch):
     assert {"ROC-AUC", "PR-AUC", "Brier score"} <= {metric.label for metric in card.metric}
     insights = page("insights").run()
     assert "Past churners reached" in {metric.label for metric in insights.metric}
+
+
+def test_weekly_batch_checks_read_plainly():
+    import json
+    import sys
+    sys.path.insert(0, str(APP_DIR))
+    from views.control_room import pipeline_steps, week_verdict
+
+    history = json.loads(Path("deploy/artifacts/monitoring/monitoring_history.json").read_text())
+    batches = history["batches"]
+    assert [week_verdict(b)[1] for b in batches] == [
+        "Healthy", "Inputs drifted", "Feed blocked", "Model failing", "Unusual customers"]
+    assert [s[1] for s in pipeline_steps(batches[0], history)] == ["ok"] * 5
+    blocked = pipeline_steps(batches[2], history)
+    assert blocked[0][1] == "fail" and "tenure" in blocked[0][3]
+    assert {s[1] for s in blocked[1:]} == {"skip"}
+    failing = pipeline_steps(batches[3], history)
+    assert failing[3][2] == "0 features drifted" and failing[4][1] == "fail"
+    assert pipeline_steps(batches[4], history)[4][1] == "wait"  # labels not yet arrived
