@@ -95,6 +95,37 @@ CSS = f"""<style>
 .batch .stats {{color: {MUTED}; font-size: .8rem; margin-bottom: 8px;}}
 .batch .action {{color: {INK}; font-size: .8rem; margin-top: 6px;}}
 div[data-testid="stMetric"] {{background: #fff;}}
+.weeks {{display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 2px 0 18px;}}
+.wk {{border: 1px solid #E3E9F0; border-radius: 12px; padding: 10px 12px; background: #fff;}}
+.wk .t {{color: {MUTED}; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em;
+  font-weight: 700;}}
+.wk .s {{color: {INK}; font-weight: 700; font-size: .95rem; margin-top: 2px;}}
+.wk .wi {{display: inline-block; width: 20px; height: 20px; border-radius: 50%; color: #fff;
+  text-align: center; line-height: 20px; font-size: .72rem; margin-right: 7px;}}
+.wk.ok {{background: #F3FBF6; border-color: #BFE3D0;}} .wk.ok .wi {{background: {GOOD};}}
+.wk.warn {{background: #FFFAEB; border-color: #F5DDA8;}} .wk.warn .wi {{background: {WARN};}}
+.wk.fail {{background: #FFF6F5; border-color: #F7C8C3;}} .wk.fail .wi {{background: {CRITICAL};}}
+.wk.future {{background: #F8FAFC; border-style: dashed;}} .wk.future .s {{color: {NEUTRAL};}}
+.wk.now {{box-shadow: 0 0 0 2px {BRAND};}}
+.pipe {{display: flex; align-items: stretch; margin: 4px 0 12px;}}
+.parrow {{display: flex; align-items: center; padding: 0 8px; color: {NEUTRAL}; font-size: 1.3rem;}}
+.pstep {{flex: 1; min-width: 0; border: 1px solid #E3E9F0; border-radius: 12px; padding: 12px 14px;
+  background: #fff;}}
+.pstep .ph {{display: flex; align-items: center; gap: 8px; color: {MUTED}; font-size: .74rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: .04em;}}
+.pstep .pi {{flex: none; width: 24px; height: 24px; border-radius: 50%; color: #fff;
+  text-align: center; line-height: 24px; font-size: .8rem; background: {NEUTRAL};}}
+.pstep .pv {{color: {INK}; font-size: 1.12rem; font-weight: 800; margin-top: 8px;}}
+.pstep .pd {{color: {MUTED}; font-size: .8rem; margin-top: 2px; min-height: 1.2em;}}
+.pstep.ok {{background: #F3FBF6; border-color: #BFE3D0;}} .pstep.ok .pi {{background: {GOOD};}}
+.pstep.warn {{background: #FFFAEB; border-color: #F5DDA8;}} .pstep.warn .pi {{background: {WARN};}}
+.pstep.fail {{background: #FFF6F5; border-color: #F7C8C3;}}
+.pstep.fail .pi {{background: {CRITICAL};}}
+.pstep.wait .pi {{background: {BRAND};}}
+.pstep.skip, .pstep.pending {{background: #F8FAFC; opacity: .65;}}
+.pstep.skip .pv, .pstep.pending .pv {{color: {NEUTRAL};}}
+@media (max-width: 1100px) {{ .pipe {{flex-wrap: wrap; gap: 8px;}} .parrow {{display: none;}}
+  .pstep {{flex: 1 1 30%;}} }}
 @media (max-width: 1100px) {{ .grid3 {{grid-template-columns: 1fr 1fr;}} }}
 </style>"""
 
@@ -244,16 +275,11 @@ def route_badge(route):
 
 
 def app_bar(title, subtitle, ctx):
-    """Page title on the left, live service status on the right."""
-    served = (ctx.health.get("model_versions") or {}).get("classifier", "")
-    pills = ['<span class="pill ok">● API live</span>' if ctx.api_ok
-             else '<span class="pill bad" title="Render free tier sleeps when idle; the first '
-             'scoring request wakes it">● API asleep / offline</span>',
-             f'<span class="pill brand">model {esc(short_version(served))}</span>' if served else "",
-             f'<span class="pill">threshold {ctx.threshold:.2f}</span>']
-    sandbox = st.session_state.get("lifecycle", {}).get("served")
-    if sandbox and sandbox != served and served:
-        pills.append(f'<span class="pill warn">sandbox: {esc(short_version(sandbox))}</span>')
+    """Page title on the left; on the right, only a warning when something needs attention."""
+    pills = []
+    if not ctx.api_ok:
+        pills.append('<span class="pill bad" title="Render free tier sleeps when idle; the first '
+                     'scoring request wakes it">● API asleep / offline</span>')
     if ctx.health.get("mode") == "demo":
         pills.append('<span class="pill warn">demo data</span>')
     html_block(f'<div class="appbar"><div><h2>{esc(title)}</h2><div class="sub">{esc(subtitle)}'
