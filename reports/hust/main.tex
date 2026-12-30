@@ -560,7 +560,7 @@ One pipeline (\texttt{churn run}) cleans the extract, generates the behaviour la
 A FastAPI service exposes \texttt{/health} and \texttt{/predict}: a request carries 1--1,000 customers and returns for each a risk score, an at-risk flag, a segment, an out-of-distribution flag with its reasons, and a route (retention queue, manual review or no action); impossible input is rejected with HTTP 422. On top of the API, a Streamlit application, the \emph{Retention Console}, is built for the two groups who use the model (\cref{fig:console}):
 \begin{itemize}
   \item \textbf{Retention team.} The \emph{work queue} lists this week's cases: the highest-scored customers up to a call capacity set by the user (150 by default), plus a separate manual-review lane for out-of-distribution customers. Opening a case scores the customer live through the API and shows the score against the threshold, the route, the profile and a suggested play. The play is rule-based, not a measured uplift. Staff log the call outcome (accepted, declined, no answer, not suitable), and the log can be exported; in a real deployment these outcomes are the delayed labels that monitoring needs. A \emph{scoring} page scores a new customer or an uploaded batch file through the API, and a \emph{portfolio} page sizes the call list against the expected churners reached.
-  \item \textbf{Model operations.} The \emph{lifecycle control room} replays production one weekly batch at a time and lets the user act on it (\cref{sec:lifecycle}). A model card and registry page and a monitoring page with the Evidently reports complete the console.
+  \item \textbf{Model operations.} The \emph{lifecycle control room} replays production one weekly batch at a time and lets the user act on it (\cref{sec:lifecycle}). A strip shows the verdict of every week received so far, and the current batch passes five checks in a row (data contract, unusual customers, scoring, input drift and, once labels arrive, model accuracy), each marked passed, warning, failed or skipped, followed by a one-line next step. The model card, the registry and the Evidently drift reports stay in the repository and are not part of the console.
 \end{itemize}
 Both services run from one Docker image on the free tier of Render and redeploy automatically when the main branch changes. They serve only the 2,000 held-out test customers:
 \begin{itemize}
@@ -574,14 +574,14 @@ The free tier sleeps after 15 idle minutes, so the first request can take about 
 \begin{subfigure}{\textwidth}
 \centering
 \includegraphics[width=0.92\textwidth]{figures/console_work_queue.png}
-\caption{Work queue: 158 cases this week (150 calls and 8 manual reviews); the open case is scored live through the API, with a suggested play and outcome buttons.}
+\caption{Work queue: 158 cases this week (150 calls and 8 manual reviews); the open case is scored live through the API and comes with a suggested play.}
 \end{subfigure}
 
 \vspace{0.6em}
 \begin{subfigure}{\textwidth}
 \centering
 \includegraphics[width=0.92\textwidth]{figures/console_lifecycle.png}
-\caption{Lifecycle control room after five weekly batches: lifecycle stepper, served model and the health charts against the alert guardrails (dashed).}
+\caption{Lifecycle control room at week 4: the week strip, then the batch's five checks. Data, unusual customers, scoring and input drift pass; model accuracy fails (ROC-AUC 0.71, recall 0.46), so a concept-drift incident opens.}
 \end{subfigure}
 \caption{The deployed Retention Console, one view for each user group.}
 \label{fig:console}
@@ -722,7 +722,7 @@ Rollback, retire & A production incident or failed guardrail & Registry status, 
 The registry records three production versions so far: a Logistic Regression baseline (18 December 2026), gradient boosting (20 December) and XGBoost (22 December), the last chosen by the validation rule when XGBoost joined the comparison. The challenger gate was then run on the two latest versions using the 1,000 labelled customers of the stable batch. Gradient boosting scores 0.012 PR-AUC above XGBoost, with a paired-bootstrap interval of $[0.0005, 0.025]$ that only just excludes zero (four of five bootstrap seeds). On all 2,000 held-out customers the difference is 0.002, with an interval of $[-0.005, 0.011]$. The two models are therefore equivalent; a fixed margin alone would switch the served model on noise, which is why the gate also requires a significant gain. The gate's output is a recommendation for the approval step, which keeps XGBoost in production and requires the gate to pass again on the next labelled batch before any switch.
 
 \subsection*{Lifecycle replay: responding to concept drift}
-The lifecycle control room runs this process on the five monitoring batches of \cref{tab:monitoring}. Each click delivers one week; the batch is validated, checked for out-of-distribution customers, scored and compared with the reference, and every alert opens an incident with a response matching \cref{tab:shift-types}: notify the data owner for the rejected batch, investigate the covariate shift, send the out-of-distribution batch to manual review. The concept-drift incident of week 4 opens a retraining review. Its diagnosis is the one the table predicts: no feature drifts, but churn rises from 20.4\% to 27.9\% and ROC-AUC (0.71) and recall (0.46) fall below their guardrails (0.80 and 0.54).
+The lifecycle control room runs this process on the five monitoring batches of \cref{tab:monitoring}. Each click delivers one week; the batch passes the five checks in turn (validated, checked for out-of-distribution customers, scored, compared with the reference and, when labels arrive, evaluated), and every alert opens an incident with a response matching \cref{tab:shift-types}: notify the data owner for the rejected batch, investigate the covariate shift, send the out-of-distribution batch to manual review. The concept-drift incident of week 4 opens a retraining review. Its diagnosis is the one the table predicts: no feature drifts, but churn rises from 20.4\% to 27.9\% and ROC-AUC (0.71) and recall (0.46) fall below their guardrails (0.80 and 0.54).
 
 The retraining was fixed before its result was seen, and all of it is precomputed by a script that stores aggregates only. The challenger keeps the champion's XGBoost settings without a new search and is refitted on the 6,000 training customers plus the 1,000 labelled week-4 customers, with the recent rows weighted three times. Both models are then compared on 1,000 follow-up customers that neither has seen, labelled with the same simulated drift. \Cref{tab:replay} shows the result.
 
